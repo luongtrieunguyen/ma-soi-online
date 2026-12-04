@@ -172,6 +172,21 @@ export function registerSocketHandlers(io: AppSocketServer): void {
       cb(result.ok ? { ok: true } : { ok: false, error: result.error });
     });
 
+    socket.on('game:day_action', (payload, cb) => {
+      const userId = socket.data.userId;
+      if (!userId) {
+        cb({ ok: false, error: 'Phiên socket chưa xác thực.' });
+        return;
+      }
+      const room = roomManager.getRoom(payload.roomId);
+      if (!room) {
+        cb({ ok: false, error: 'Phòng không tồn tại.' });
+        return;
+      }
+      const result = gameEngine.submitDayAction(room, userId, payload.targetUserId);
+      cb(result.ok ? { ok: true } : { ok: false, error: result.error });
+    });
+
     socket.on('game:vote', (payload, cb) => {
       const userId = socket.data.userId;
       if (!userId) {

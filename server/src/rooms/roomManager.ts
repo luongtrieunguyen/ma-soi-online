@@ -45,8 +45,12 @@ export function createInitialPlayerState(params: {
     nightChatGroup: null,
     votedForUserId: null,
     seerHistory: [],
+    privateNotices: [],
     nightActionDone: false,
     nightSelectedTargets: [],
+    nightActionMode: null,
+    dayActionUsedToday: false,
+    roleCharges: {},
     witchHealAvailable: false,
     witchPoisonAvailable: false,
     protectedLastNightUserId: null,
@@ -57,6 +61,21 @@ export function createInitialPlayerState(params: {
     isHypnotized: false,
     isSilencedToday: false,
     markedTargetUserId: null,
+    isRevealedPublicly: false,
+    isNightBlocked: false,
+    shamanFramedTonight: false,
+    pendingDelayedDeathNight: null,
+    dousedByArsonist: false,
+    bombedExplodesOnNight: null,
+    isZombie: false,
+    isCultMember: false,
+    isBanditAccomplice: false,
+    illusionedByIllusionist: false,
+    headhunterTargetUserId: null,
+    cannibalHungerStacks: 0,
+    trapTargetUserId: null,
+    copiedDeadRoleUserId: null,
+    visitingTargetUserId: null,
   };
 }
 
@@ -131,6 +150,12 @@ export class RoomManager {
       wolfDoubleKillTonight: false,
       villagerSkillsDisabled: false,
       pendingHunterUserId: null,
+      silverPowderTonight: false,
+      lynchCancelledToday: false,
+      lynchProtectedUserId: null,
+      shadowVoteActiveToday: false,
+      berserkActiveTonight: false,
+      kittenInfectTonight: false,
       gameOverSummary: null,
       createdAt: Date.now(),
     };
@@ -385,6 +410,12 @@ export class RoomManager {
     room.wolfDoubleKillTonight = false;
     room.villagerSkillsDisabled = false;
     room.pendingHunterUserId = null;
+    room.silverPowderTonight = false;
+    room.lynchCancelledToday = false;
+    room.lynchProtectedUserId = null;
+    room.shadowVoteActiveToday = false;
+    room.berserkActiveTonight = false;
+    room.kittenInfectTonight = false;
     room.gameOverSummary = null;
     room.systemAnnouncements = ['Phòng đã sẵn sàng cho ván đấu mới.'];
 
@@ -398,8 +429,12 @@ export class RoomManager {
       player.nightChatGroup = null;
       player.votedForUserId = null;
       player.seerHistory = [];
+      player.privateNotices = [];
       player.nightActionDone = false;
       player.nightSelectedTargets = [];
+      player.nightActionMode = null;
+      player.dayActionUsedToday = false;
+      player.roleCharges = {};
       player.witchHealAvailable = false;
       player.witchPoisonAvailable = false;
       player.protectedLastNightUserId = null;
@@ -410,6 +445,21 @@ export class RoomManager {
       player.isHypnotized = false;
       player.isSilencedToday = false;
       player.markedTargetUserId = null;
+      player.isRevealedPublicly = false;
+      player.isNightBlocked = false;
+      player.shamanFramedTonight = false;
+      player.pendingDelayedDeathNight = null;
+      player.dousedByArsonist = false;
+      player.bombedExplodesOnNight = null;
+      player.isZombie = false;
+      player.isCultMember = false;
+      player.isBanditAccomplice = false;
+      player.illusionedByIllusionist = false;
+      player.headhunterTargetUserId = null;
+      player.cannibalHungerStacks = 0;
+      player.trapTargetUserId = null;
+      player.copiedDeadRoleUserId = null;
+      player.visitingTargetUserId = null;
     }
 
     this.broadcastRoomState(room);

@@ -42,10 +42,18 @@ export interface ClientToServerEvents {
     payload: {
       roomId: string;
       targetUserIds: string[];
+      actionMode?: string;
       witchAction?: 'heal' | 'poison' | 'both' | 'none';
       healVictim?: boolean;
       poisonTargetId?: string | null;
       chosenFaction?: 'VILLAGER' | 'WEREWOLF';
+    },
+    cb: (res: SocketResponse) => void,
+  ) => void;
+  'game:day_action': (
+    payload: {
+      roomId: string;
+      targetUserId?: string;
     },
     cb: (res: SocketResponse) => void,
   ) => void;

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  Bell,
   CheckCircle2,
   Eye,
   EyeOff,
@@ -11,6 +12,7 @@ import {
   Sparkles,
   Trophy,
   Vote,
+  Zap,
 } from 'lucide-react';
 import {
   ROLE_MAP,
@@ -24,11 +26,13 @@ interface GameActionCenterProps {
   roomState: SanitizedRoomState;
   onNightAction: (payload: {
     targetUserIds: string[];
+    actionMode?: string;
     witchAction?: 'heal' | 'poison' | 'both' | 'none';
     healVictim?: boolean;
     poisonTargetId?: string | null;
     chosenFaction?: 'VILLAGER' | 'WEREWOLF';
   }) => void;
+  onDayAction: (targetUserId?: string) => void;
   onVote: (targetUserId: string | null) => void;
   onModAdvancePhase: (targetPhase?: GamePhase) => void;
   onPlayAgain: () => void;
@@ -38,6 +42,7 @@ interface GameActionCenterProps {
 export function GameActionCenter({
   roomState,
   onNightAction,
+  onDayAction,
   onVote,
   onModAdvancePhase,
   onPlayAgain,
@@ -45,6 +50,8 @@ export function GameActionCenter({
 }: GameActionCenterProps) {
   const [hideRole, setHideRole] = useState(false);
   const [selectedTargets, setSelectedTargets] = useState<string[]>([]);
+  const [selectedActionMode, setSelectedActionMode] = useState<string>('');
+  const [daySelectedTarget, setDaySelectedTarget] = useState<string>('');
   const [witchHeal, setWitchHeal] = useState(false);
   const [witchPoisonTarget, setWitchPoisonTarget] = useState<string | null>(null);
   const [prevPhaseKey, setPrevPhaseKey] = useState(`${roomState.phase}-${roomState.dayNumber}`);
@@ -53,6 +60,8 @@ export function GameActionCenter({
   if (currentPhaseKey !== prevPhaseKey) {
     setPrevPhaseKey(currentPhaseKey);
     setSelectedTargets([]);
+    setSelectedActionMode('');
+    setDaySelectedTarget('');
     setWitchHeal(false);
     setWitchPoisonTarget(null);
   }
@@ -61,8 +70,20 @@ export function GameActionCenter({
   const isHost = Boolean(myPlayer?.isHost);
   const myRoleDef = roomState.myRoleId ? ROLE_MAP[roomState.myRoleId] : undefined;
   const prompt = roomState.nightPrompt;
+  const dayPrompt = roomState.dayPrompt;
+
+  const activeModeObj = prompt?.actionModes?.find((m) => m.id === selectedActionMode)
+    ?? prompt?.actionModes?.[0]
+    ?? null;
+  const maxTargets = activeModeObj
+    ? activeModeObj.maxTargets
+    : prompt?.actionType === 'select_two'
+      ? 2
+      : 1;
+  const minTargets = activeModeObj ? activeModeObj.minTargets : 1;
 
   const toggleTargetSelection = (userId: string, maxSelect: number) => {
+    if (maxSelect <= 0) return;
     setSelectedTargets((prev) => {
       if (prev.includes(userId)) {
         return prev.filter((id) => id !== userId);
@@ -115,7 +136,7 @@ export function GameActionCenter({
 
           {!hideRole && roomState.seerHistory.length > 0 && (
             <div className="mt-3 border-t border-white/10 pt-2.5 text-xs">
-              <div className="mb-1 font-semibold text-sky-300">Lịch sử Tiên Tri soi bài:</div>
+              <div className="mb-1 font-semibold text-sky-300">Lịch sử soi bài / Điều tra:</div>
               <div className="flex flex-wrap gap-2">
                 {roomState.seerHistory.map((item, idx) => (
                   <span
@@ -127,6 +148,20 @@ export function GameActionCenter({
                   </span>
                 ))}
               </div>
+            </div>
+          )}
+
+          {!hideRole && roomState.privateNotices.length > 0 && (
+            <div className="mt-3 border-t border-white/10 pt-2.5 text-xs space-y-1">
+              <div className="flex items-center gap-1.5 font-semibold text-purple-300">
+                <Bell className="h-3.5 w-3.5" />
+                <span>Thông tin mật của riêng bạn:</span>
+              </div>
+              {roomState.privateNotices.map((note, idx) => (
+                <div key={idx} className="text-purple-200">
+                  {note}
+                </div>
+              ))}
             </div>
           )}
         </div>
@@ -146,6 +181,56 @@ export function GameActionCenter({
           ))}
         </div>
       </div>
+
+      {/* Kỹ năng Ban Ngày Đợt 2 (Xạ Thủ, Thị Trưởng, Hoa Bé Con, Hòa Bình, Thợ Rèn, Sói Hắc Ám) */}
+      {dayPrompt && !dayPrompt.alreadyUsedToday && (
+        <div className="rounded-2xl border border-sky-400/35 bg-sky-950/30 p-4 space-y-3">
+          <div className="flex items-center gap-2 text-sm font-bold text-sky-300">
+            <Zap className="h-4 w-4" />
+            <span>{dayPrompt.title}</span>
+          </div>
+          <p className="text-xs text-slate-300">{dayPrompt.instruction}</p>
+
+          {dayPrompt.actionKind === 'activate_self' ? (
+            <button
+              type="button"
+              onClick={() => onDayAction()}
+              className="rounded-xl bg-sky-500 px-4 py-2 text-xs font-bold text-white hover:bg-sky-400"
+            >
+              Kích hoạt ngay
+            </button>
+          ) : (
+            <div className="space-y-2.5">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {dayPrompt.validTargetIds.map((uid) => (
+                  <button
+                    key={uid}
+                    type="button"
+                    onClick={() => setDaySelectedTarget(uid)}
+                    className={`rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                      daySelectedTarget === uid
+                        ? 'border-sky-400 bg-sky-500/25 text-white'
+                        : 'border-white/10 bg-slate-950/60 text-slate-300 hover:border-white/25'
+                    }`}
+                  >
+                    {getPlayerName(uid)}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                disabled={!daySelectedTarget}
+                onClick={() => {
+                  if (daySelectedTarget) onDayAction(daySelectedTarget);
+                }}
+                className="rounded-xl bg-sky-500 px-4 py-2 text-xs font-bold text-white hover:bg-sky-400 disabled:opacity-40"
+              >
+                Xác nhận hành động
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Bảng thao tác ban đêm / Thợ Săn trên máy người chơi */}
       {prompt && (
@@ -238,64 +323,92 @@ export function GameActionCenter({
                 </div>
               )}
 
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() =>
-                    onNightAction({
-                      targetUserIds: [],
-                      healVictim: witchHeal,
-                      poisonTargetId: witchPoisonTarget,
-                      witchAction:
-                        witchHeal && witchPoisonTarget
-                          ? 'both'
-                          : witchHeal
-                            ? 'heal'
-                            : witchPoisonTarget
-                              ? 'poison'
-                              : 'none',
-                    })
-                  }
-                  className="rounded-xl bg-purple-500 px-4 py-2 text-xs font-bold text-white hover:bg-purple-400"
-                >
-                  Xác nhận quyết định Phù Thủy
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  onNightAction({
+                    targetUserIds: [],
+                    healVictim: witchHeal,
+                    poisonTargetId: witchPoisonTarget,
+                    witchAction:
+                      witchHeal && witchPoisonTarget
+                        ? 'both'
+                        : witchHeal
+                          ? 'heal'
+                          : witchPoisonTarget
+                            ? 'poison'
+                            : 'none',
+                  })
+                }
+                className="rounded-xl bg-purple-500 px-4 py-2 text-xs font-bold text-white hover:bg-purple-400"
+              >
+                Xác nhận quyết định Phù Thủy
+              </button>
             </div>
           ) : (
             <div className="space-y-3">
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                {prompt.validTargetIds.map((uid) => {
-                  const isSelected = selectedTargets.includes(uid);
-                  return (
-                    <button
-                      key={uid}
-                      type="button"
-                      onClick={() =>
-                        toggleTargetSelection(
-                          uid,
-                          prompt.actionType === 'select_two' ? 2 : 1,
-                        )
-                      }
-                      className={`rounded-xl border px-3 py-2.5 text-xs font-semibold transition ${
-                        isSelected
-                          ? 'border-indigo-400 bg-indigo-500/30 text-white'
-                          : 'border-white/10 bg-slate-950/60 text-slate-300 hover:border-white/25'
-                      }`}
-                    >
-                      {getPlayerName(uid)}
-                    </button>
-                  );
-                })}
-              </div>
+              {prompt.actionModes && prompt.actionModes.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {prompt.actionModes.map((mode) => {
+                    const isActive = (activeModeObj?.id ?? '') === mode.id;
+                    return (
+                      <button
+                        key={mode.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedActionMode(mode.id);
+                          setSelectedTargets([]);
+                        }}
+                        className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                          isActive
+                            ? 'border-amber-400 bg-amber-500/20 text-amber-200'
+                            : 'border-white/10 bg-slate-950/60 text-slate-300 hover:border-white/25'
+                        }`}
+                      >
+                        {mode.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {maxTargets > 0 && (
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {prompt.validTargetIds.map((uid) => {
+                    const isSelected = selectedTargets.includes(uid);
+                    return (
+                      <button
+                        key={uid}
+                        type="button"
+                        onClick={() => toggleTargetSelection(uid, maxTargets)}
+                        className={`rounded-xl border px-3 py-2.5 text-xs font-semibold transition ${
+                          isSelected
+                            ? 'border-indigo-400 bg-indigo-500/30 text-white'
+                            : 'border-white/10 bg-slate-950/60 text-slate-300 hover:border-white/25'
+                        }`}
+                      >
+                        {getPlayerName(uid)}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
-                  disabled={selectedTargets.length === 0}
-                  onClick={() => onNightAction({ targetUserIds: selectedTargets })}
+                  disabled={selectedTargets.length < minTargets}
+                  onClick={() =>
+                    onNightAction({
+                      targetUserIds: selectedTargets,
+                      ...(activeModeObj ? { actionMode: activeModeObj.id } : {}),
+                    })
+                  }
                   className="rounded-xl bg-indigo-500 px-4 py-2 text-xs font-bold text-white hover:bg-indigo-400 disabled:opacity-40"
                 >
-                  Xác nhận chọn ({selectedTargets.length})
+                  {maxTargets === 0
+                    ? `Xác nhận (${activeModeObj?.label ?? 'Thực hiện'})`
+                    : `Xác nhận chọn (${selectedTargets.length})`}
                 </button>
                 {(prompt.roleId === 'robber' || prompt.roleId === 'hunter') && (
                   <button

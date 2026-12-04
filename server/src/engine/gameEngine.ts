@@ -5,11 +5,12 @@ import {
 } from '../../../shared/index';
 import { getDatabaseRepository } from '../db/index';
 import { roomManager } from '../rooms/roomManager';
-import { getPlayingSeatCount } from '../rooms/roomSerializer';
-import type { InternalPlayerState, InternalRoomState } from '../rooms/types';
+import { getPlayerVoteWeight, getPlayingSeatCount } from '../rooms/roomSerializer';
+import type { InternalRoomState } from '../rooms/types';
 import { voiceController } from '../voice/voiceController';
 import { resolveDeaths, type DeathEventInput } from './deathResolver';
 import { buildNightPromptForPlayer } from './nightPrompts';
+import { resolveNightMainEffects } from './nightResolver';
 import { assignRoleToPlayer, dealRolesToPlayers } from './roleDealer';
 import { checkWinCondition, type WinCheckResult } from './winChecker';
 
@@ -79,6 +80,12 @@ export class GameEngine {
     room.pendingWolfVictimId = null;
     room.wolfVotes = {};
     room.pendingHunterUserId = null;
+    room.silverPowderTonight = false;
+    room.lynchCancelledToday = false;
+    room.lynchProtectedUserId = null;
+    room.shadowVoteActiveToday = false;
+    room.berserkActiveTonight = false;
+    room.kittenInfectTonight = false;
     room.systemAnnouncements = ['🎴 Đã phát bài cho toàn bộ người chơi! Hãy kiểm tra vai trò của bạn.'];
 
     this.transitionToPhase(room, 'ROLE_REVEAL', 6000, () => {
@@ -145,6 +152,7 @@ export class GameEngine {
     userId: string,
     payload: {
       targetUserIds: string[];
+      actionMode?: string;
       witchAction?: 'heal' | 'poison' | 'both' | 'none';
       healVictim?: boolean;
       poisonTargetId?: string | null;
@@ -208,12 +216,30 @@ export class GameEngine {
 
     // 2. Pha Đêm Chính
     if (room.phase === 'NIGHT_MAIN') {
+      const mode = payload.actionMode ?? prompt.actionModes?.[0]?.id ?? null;
+
+      // Xử lý riêng các mode không cần mục tiêu (skip, ignite, starve, detonate_illusion, peek)
+      if (
+        mode === 'skip' ||
+        mode === 'ignite' ||
+        mode === 'starve' ||
+        mode === 'detonate_illusion' ||
+        mode === 'peek'
+      ) {
+        player.nightActionMode = mode;
+        player.nightSelectedTargets = [];
+        player.nightActionDone = true;
+        this.afterNightActionSubmitted(room, () => this.enterNightWitchOrMorning(room));
+        return { ok: true };
+      }
+
+      // Nhóm Ma Sói & Biến thể Sói
       if (player.effectiveFaction === 'WEREWOLF' || player.roleId === 'white_wolf') {
         const cleanTargets = Array.from(new Set(payload.targetUserIds)).filter((id) =>
           prompt.validTargetIds.includes(id),
         );
 
-        // Sói Trắng ở đêm chẵn có thể chọn ăn thịt 1 Sói khác
+        // Sói Trắng ở đêm chẵn có thể ăn thịt riêng 1 con Sói khác
         if (player.roleId === 'white_wolf' && room.dayNumber >= 2 && room.dayNumber % 2 === 0) {
           const pickedId = cleanTargets[0];
           const pickedPlayer = pickedId ? room.players.get(pickedId) : undefined;
@@ -227,43 +253,63 @@ export class GameEngine {
         }
 
         if (cleanTargets.length === 0) {
-          return { ok: false, error: 'Vui lòng chọn mục tiêu để cắn.' };
+          return { ok: false, error: 'Vui lòng chọn mục tiêu hợp lệ.' };
         }
 
-        room.wolfVotes[player.userId] = cleanTargets[0]!;
-        if (room.wolfDoubleKillTonight && cleanTargets[1]) {
-          scratch.pendingWolfExtraVictimId = cleanTargets[1];
-        }
+        player.nightActionMode = mode;
         player.nightSelectedTargets = cleanTargets.slice(0, room.wolfDoubleKillTonight ? 2 : 1);
         player.nightActionDone = true;
+
+        // Các mode vote cắn chung của Sói
+        if (
+          !mode ||
+          mode === 'wolf_bite' ||
+          mode === 'berserk_bite' ||
+          mode === 'kitten_infect'
+        ) {
+          room.wolfVotes[player.userId] = cleanTargets[0]!;
+          if (room.wolfDoubleKillTonight && cleanTargets[1]) {
+            scratch.pendingWolfExtraVictimId = cleanTargets[1];
+          }
+        }
+
         this.afterNightActionSubmitted(room, () => this.enterNightWitchOrMorning(room));
         return { ok: true };
       }
 
-      if (player.roleId === 'pied_piper') {
+      // Các role chọn nhiều mục tiêu (Thám Tử = 2, Kẻ Thổi Sáo = 1-2, Phóng Hỏa = 1-2, Ăn Thịt = 1..max)
+      if (
+        player.roleId === 'pied_piper' ||
+        player.roleId === 'detective' ||
+        player.roleId === 'arsonist' ||
+        player.roleId === 'cannibal'
+      ) {
         const unique = Array.from(new Set(payload.targetUserIds)).filter((id) =>
           prompt.validTargetIds.includes(id),
         );
-        const expected = Math.min(2, prompt.validTargetIds.length);
-        if (unique.length !== expected) {
-          return { ok: false, error: `Vui lòng chọn ${expected} người chơi để thôi miên.` };
+        if (player.roleId === 'detective' && unique.length !== 2) {
+          return { ok: false, error: 'Thám Tử cần chọn đúng 2 người chơi.' };
         }
+        if (unique.length === 0) {
+          return { ok: false, error: 'Vui lòng chọn ít nhất 1 mục tiêu hợp lệ.' };
+        }
+        player.nightActionMode = mode;
         player.nightSelectedTargets = unique;
         player.nightActionDone = true;
         this.afterNightActionSubmitted(room, () => this.enterNightWitchOrMorning(room));
         return { ok: true };
       }
 
-      // Các role chọn 1 mục tiêu (Seer, Bodyguard, Jailer)
+      // Các role chọn 1 mục tiêu
       const targetId = payload.targetUserIds[0];
       if (!targetId || !prompt.validTargetIds.includes(targetId)) {
         return { ok: false, error: 'Mục tiêu không hợp lệ.' };
       }
 
+      player.nightActionMode = mode;
       player.nightSelectedTargets = [targetId];
       player.nightActionDone = true;
 
-      // Quản Ngục tống giam ngay để mở chat 1vs1 trong NIGHT_MAIN
       if (player.roleId === 'jailer') {
         if (player.jailTargetUserId) {
           const prevTarget = room.players.get(player.jailTargetUserId);
@@ -282,7 +328,9 @@ export class GameEngine {
 
     // 3. Pha Phù Thủy
     if (room.phase === 'NIGHT_WITCH' && player.roleId === 'witch') {
-      const wantHeal = Boolean(payload.healVictim || payload.witchAction === 'heal' || payload.witchAction === 'both');
+      const wantHeal = Boolean(
+        payload.healVictim || payload.witchAction === 'heal' || payload.witchAction === 'both',
+      );
       const poisonTargetId =
         payload.poisonTargetId && prompt.validTargetIds.includes(payload.poisonTargetId)
           ? payload.poisonTargetId
@@ -295,11 +343,7 @@ export class GameEngine {
       if (wantPoison && !prompt.canUsePoison) {
         return { ok: false, error: 'Bạn đã hết Bình Độc.' };
       }
-      if (
-        wantHeal &&
-        wantPoison &&
-        !room.settings.roleRules.witch_both_potions_one_night
-      ) {
+      if (wantHeal && wantPoison && !room.settings.roleRules.witch_both_potions_one_night) {
         return { ok: false, error: 'Luật phòng không cho phép dùng cả 2 bình trong cùng 1 đêm.' };
       }
 
@@ -315,6 +359,125 @@ export class GameEngine {
     }
 
     return { ok: false, error: 'Thao tác không hợp lệ trong pha hiện tại.' };
+  }
+
+  public submitDayAction(
+    room: InternalRoomState,
+    userId: string,
+    targetUserId?: string,
+  ): { ok: true } | { ok: false; error: string } {
+    const player = room.players.get(userId);
+    if (!player || !player.isAlive || player.isSpectatorModerator) {
+      return { ok: false, error: 'Bạn không thể dùng kỹ năng ban ngày.' };
+    }
+    const prompt = buildNightPromptForPlayer(room, player);
+    void prompt;
+
+    if (room.phase !== 'DAY_SPEAKING' && room.phase !== 'DAY_VOTING') {
+      return { ok: false, error: 'Chỉ dùng được kỹ năng này vào Ban Ngày.' };
+    }
+    if (room.villagerSkillsDisabled && player.effectiveFaction === 'VILLAGER') {
+      return { ok: false, error: 'Kỹ năng Phe Dân đã bị vô hiệu hóa do treo cổ nhầm Già Làng.' };
+    }
+
+    switch (player.roleId) {
+      case 'gunner': {
+        const bullets = player.roleCharges.bullet ?? 0;
+        if (room.phase !== 'DAY_SPEAKING' || bullets <= 0 || player.dayActionUsedToday) {
+          return { ok: false, error: 'Bạn không thể bắn ngay lúc này.' };
+        }
+        const target = targetUserId ? room.players.get(targetUserId) : undefined;
+        if (!target || !target.isAlive || target.isSpectatorModerator || target.userId === userId) {
+          return { ok: false, error: 'Mục tiêu bắn không hợp lệ.' };
+        }
+        player.roleCharges.bullet = bullets - 1;
+        player.dayActionUsedToday = true;
+        player.isRevealedPublicly = true;
+
+        room.systemAnnouncements.push(`🎯 ${player.displayName} đã lật bài Xạ Thủ và nổ súng vào ${target.displayName}!`);
+        const res = resolveDeaths(room, [{ userId: target.userId, cause: 'gunner_shot' }]);
+        room.systemAnnouncements.push(...res.announcements);
+
+        const win = checkWinCondition(room);
+        if (win.hasWinner) {
+          this.finishGame(room, win);
+          return { ok: true };
+        }
+        roomManager.broadcastRoomState(room);
+        return { ok: true };
+      }
+
+      case 'mayor': {
+        if (player.isRevealedPublicly) {
+          return { ok: false, error: 'Bạn đã công khai Thị Trưởng rồi.' };
+        }
+        player.isRevealedPublicly = true;
+        room.systemAnnouncements.push(`🏛️ ${player.displayName} công khai thân phận Thị Trưởng (phiếu bầu x2)!`);
+        roomManager.broadcastRoomState(room);
+        return { ok: true };
+      }
+
+      case 'flower_child': {
+        const left = player.roleCharges.save_lynch ?? 0;
+        if (left <= 0 || player.dayActionUsedToday) {
+          return { ok: false, error: 'Bạn đã dùng kỹ năng Hoa Bé Con rồi.' };
+        }
+        const target = targetUserId ? room.players.get(targetUserId) : undefined;
+        if (!target || !target.isAlive || target.isSpectatorModerator) {
+          return { ok: false, error: 'Mục tiêu bảo vệ không hợp lệ.' };
+        }
+        player.roleCharges.save_lynch = left - 1;
+        player.dayActionUsedToday = true;
+        room.lynchProtectedUserId = target.userId;
+        player.privateNotices.push(`🌸 Bạn đã bảo vệ ${target.displayName} khỏi bị treo cổ hôm nay.`);
+        roomManager.broadcastRoomState(room);
+        return { ok: true };
+      }
+
+      case 'pacifist':
+      case 'pacifist_wolf': {
+        const left = player.roleCharges.cancel_lynch ?? 0;
+        if (left <= 0 || room.lynchCancelledToday) {
+          return { ok: false, error: 'Không thể hủy bỏ phiếu hôm nay.' };
+        }
+        player.roleCharges.cancel_lynch = left - 1;
+        room.lynchCancelledToday = true;
+        room.systemAnnouncements.push(
+          `🕊️ Lệnh Hòa Bình đã được kích hoạt — hôm nay cả làng sẽ không treo cổ ai!`,
+        );
+        roomManager.broadcastRoomState(room);
+        return { ok: true };
+      }
+
+      case 'blacksmith': {
+        const left = player.roleCharges.silver ?? 0;
+        if (left <= 0 || room.silverPowderTonight) {
+          return { ok: false, error: 'Bạn đã rải bột bạc rồi.' };
+        }
+        player.roleCharges.silver = left - 1;
+        room.silverPowderTonight = true;
+        room.systemAnnouncements.push(
+          `⚒️ Thợ Rèn ${player.displayName} đã rải bột bạc! Bầy Sói không thể cắn ai vào đêm tới.`,
+        );
+        roomManager.broadcastRoomState(room);
+        return { ok: true };
+      }
+
+      case 'shadow_wolf': {
+        const left = player.roleCharges.shadow ?? 0;
+        if (left <= 0 || room.phase !== 'DAY_VOTING' || room.shadowVoteActiveToday) {
+          return { ok: false, error: 'Chỉ kích hoạt Sói Hắc Ám trong pha bỏ phiếu.' };
+        }
+        player.roleCharges.shadow = left - 1;
+        room.shadowVoteActiveToday = true;
+        player.privateNotices.push('🌑 Bóng tối đã kích hoạt: phiếu bầu của phe Sói được tăng cường hôm nay!');
+        roomManager.broadcastRoomState(room);
+        return { ok: true };
+      }
+
+      default:
+        return { ok: false, error: 'Vai trò của bạn không có kỹ năng ban ngày.' };
+    }
   }
 
   public submitDayVote(
@@ -343,9 +506,6 @@ export class GameEngine {
 
     voter.votedForUserId = targetUserId;
     roomManager.broadcastRoomState(room);
-
-    // Trong chế độ tự động, nếu tất cả người sống hợp lệ đã chọn xong mục tiêu -> có thể chờ hết giờ hoặc không tự skip để người chơi còn đổi phiếu.
-    // Giữ nguyên hết giờ (hoặc Quản trò thủ công chốt) để người chơi đổi phiếu linh hoạt.
     return { ok: true };
   }
 
@@ -357,14 +517,24 @@ export class GameEngine {
     scratch.pendingWolfExtraVictimId = null;
     room.pendingWolfVictimId = null;
     room.wolfVotes = {};
+    room.berserkActiveTonight = false;
+    room.kittenInfectTonight = false;
+    room.lynchCancelledToday = false;
+    room.lynchProtectedUserId = null;
+    room.shadowVoteActiveToday = false;
 
     for (const p of room.players.values()) {
       p.votedForUserId = null;
       p.isSilencedToday = false;
       p.jailTargetUserId = null;
       p.jailedByUserId = null;
+      p.isNightBlocked = false;
+      p.shamanFramedTonight = false;
+      p.visitingTargetUserId = null;
+      p.dayActionUsedToday = false;
       p.nightActionDone = false;
       p.nightSelectedTargets = [];
+      p.nightActionMode = null;
     }
 
     const hasSetupRole =
@@ -433,6 +603,7 @@ export class GameEngine {
     for (const p of room.players.values()) {
       p.nightActionDone = false;
       p.nightSelectedTargets = [];
+      p.nightActionMode = null;
     }
 
     room.systemAnnouncements.push(`🌙 Đêm ${room.dayNumber} buông xuống. Cả làng chìm vào giấc ngủ...`);
@@ -445,10 +616,8 @@ export class GameEngine {
   }
 
   private enterNightWitchOrMorning(room: InternalRoomState): void {
-    // 1. Chốt nạn nhân của Bầy Sói để Phù Thủy nhìn thấy
     room.pendingWolfVictimId = this.computeWolfVictim(room);
 
-    // 2. Đặt lại trạng thái action cho pha Witch
     for (const p of room.players.values()) {
       if (p.roleId === 'witch') {
         p.nightActionDone = false;
@@ -456,7 +625,6 @@ export class GameEngine {
       }
     }
 
-    // Kiểm tra phòng có cấu hình Phù Thủy (hoặc RSV có thể ra Phù Thủy) không
     const roomHasWitch =
       (room.settings.roleCounts.witch ?? 0) > 0 ||
       (room.settings.roleCounts.rsv ?? 0) > 0 ||
@@ -467,7 +635,6 @@ export class GameEngine {
       return;
     }
 
-    // Nếu Phù Thủy đã chết hoặc hết bình, stage NIGHT_WITCH vẫn chạy với random delay để chống đoán bài!
     this.scheduleNightStageWithEmptyRandomDelay(
       room,
       'NIGHT_WITCH',
@@ -478,64 +645,13 @@ export class GameEngine {
 
   private resolveNightAndEnterMorning(room: InternalRoomState): void {
     const scratch = this.getScratch(room.roomId);
-    const protectedSet = new Set<string>();
-    const jailedSet = new Set<string>();
+    const nightEffects = resolveNightMainEffects(room);
 
-    // Thu thập bảo vệ & tống giam
-    for (const p of room.players.values()) {
-      if (!p.isAlive || p.isSpectatorModerator) continue;
-
-      if (p.roleId === 'jailer' && p.jailTargetUserId) {
-        jailedSet.add(p.jailTargetUserId);
-      }
-
-      if (
-        p.roleId === 'bodyguard' &&
-        !p.jailedByUserId &&
-        !room.villagerSkillsDisabled &&
-        p.nightSelectedTargets[0]
-      ) {
-        protectedSet.add(p.nightSelectedTargets[0]);
-        p.protectedLastNightUserId = p.nightSelectedTargets[0];
-      } else if (p.roleId === 'bodyguard') {
-        p.protectedLastNightUserId = null;
-      }
-
-      // Tiên Tri soi bài (bị chặn nếu bị giam hoặc Dân mất skill)
-      if (
-        p.roleId === 'seer' &&
-        !p.jailedByUserId &&
-        !room.villagerSkillsDisabled &&
-        p.nightSelectedTargets[0]
-      ) {
-        const target = room.players.get(p.nightSelectedTargets[0]);
-        if (target && target.roleId) {
-          const resultLabel = this.formatSeerResult(room, target);
-          p.seerHistory.push({
-            night: room.dayNumber,
-            targetUserId: target.userId,
-            resultLabel,
-          });
-        }
-      }
-
-      // Kẻ Thổi Sáo thôi miên
-      if (p.roleId === 'pied_piper' && !p.jailedByUserId) {
-        for (const tid of p.nightSelectedTargets) {
-          const target = room.players.get(tid);
-          if (target && target.isAlive) {
-            target.isHypnotized = true;
-          }
-        }
-      }
-    }
-
-    // Xử lý Phù Thủy tiêu hao bình nếu đã chọn
     const witch = Array.from(room.players.values()).find(
-      (p) => p.isAlive && p.roleId === 'witch' && !p.jailedByUserId && !room.villagerSkillsDisabled,
+      (p) => p.isAlive && p.roleId === 'witch' && !p.isNightBlocked && !room.villagerSkillsDisabled,
     );
     let witchHealedWolfVictim = false;
-    const deathInputs: DeathEventInput[] = [];
+    const deathInputs: DeathEventInput[] = [...nightEffects.extraDeaths];
 
     if (witch && scratch.witchDecision) {
       if (scratch.witchDecision.healVictim && witch.witchHealAvailable && room.pendingWolfVictimId) {
@@ -561,17 +677,30 @@ export class GameEngine {
       deathInputs.push({ userId: scratch.whiteWolfKillTargetId, cause: 'white_wolf' });
     }
 
-    // Tiêu hao trạng thái Sói Con báo thù sau đêm nay
     room.wolfDoubleKillTonight = false;
 
     const deathResult = resolveDeaths(room, deathInputs, {
-      protectedUserIds: protectedSet,
-      jailedUserIds: jailedSet,
+      protectedUserIds: nightEffects.protectedUserIds,
+      jailedUserIds: nightEffects.jailedUserIds,
+      guardianWolfProtectedIds: nightEffects.guardianWolfProtectedIds,
       witchHealedWolfVictim,
+      silverPowderTonight: room.silverPowderTonight,
+      berserkPierce: room.berserkActiveTonight,
+      kittenInfect: nightEffects.infectedWolfVictim,
     });
 
+    room.silverPowderTonight = false;
+    room.berserkActiveTonight = false;
+    room.kittenInfectTonight = false;
+
+    if (nightEffects.extraAnnouncements.length > 0) {
+      room.systemAnnouncements.push(...nightEffects.extraAnnouncements);
+    }
+
     if (deathResult.deadUserIds.length === 0) {
-      room.systemAnnouncements.push(`☀️ Trời sáng (Ngày ${room.dayNumber}) — Đêm qua là một đêm bình yên, không ai thiệt mạng!`);
+      room.systemAnnouncements.push(
+        `☀️ Trời sáng (Ngày ${room.dayNumber}) — Đêm qua là một đêm bình yên, không ai thiệt mạng!`,
+      );
     } else {
       room.systemAnnouncements.push(`☀️ Trời sáng (Ngày ${room.dayNumber})!`);
       room.systemAnnouncements.push(...deathResult.announcements);
@@ -671,13 +800,21 @@ export class GameEngine {
   }
 
   private resolveDayVoting(room: InternalRoomState): void {
+    if (room.lynchCancelledToday) {
+      room.systemAnnouncements.push('🕊️ Lệnh Hòa Bình có hiệu lực — Không có ai bị treo cổ hôm nay.');
+      const win = checkWinCondition(room);
+      if (win.hasWinner) this.finishGame(room, win);
+      else this.startNextNight(room);
+      return;
+    }
+
     const tally = new Map<string, number>();
     let chiefTargetId: string | null = null;
     const isChiefDouble = room.settings.roleRules.village_chief_mode === 'double_vote';
 
     for (const p of room.players.values()) {
       if (!p.isAlive || p.isSpectatorModerator || !p.votedForUserId) continue;
-      const weight = p.roleId === 'village_chief' && isChiefDouble ? 2 : 1;
+      const weight = getPlayerVoteWeight(room, p);
       tally.set(p.votedForUserId, (tally.get(p.votedForUserId) ?? 0) + weight);
       if (p.roleId === 'village_chief') {
         chiefTargetId = p.votedForUserId;
@@ -718,13 +855,23 @@ export class GameEngine {
       return;
     }
 
-    // Kiểm tra Thằng Ngố bị treo cổ
-    const foolCheck = checkWinCondition(room, { lynchedUserId });
-    if (foolCheck.hasWinner) {
-      const foolPlayer = room.players.get(lynchedUserId);
-      if (foolPlayer) foolPlayer.isAlive = false;
-      room.systemAnnouncements.push(`🃏 ${foolCheck.reason}`);
-      this.finishGame(room, foolCheck);
+    // Bảo vệ bởi Hoa Bé Con (Flower Child)
+    if (room.lynchProtectedUserId === lynchedUserId) {
+      const saved = room.players.get(lynchedUserId);
+      room.systemAnnouncements.push(
+        `🌸 ${saved?.displayName ?? 'Người chơi'} được Hoa Bé Con che chở nên miễn nhiễm bị treo cổ hôm nay!`,
+      );
+      this.startNextNight(room);
+      return;
+    }
+
+    // Kiểm tra Thằng Ngố hoặc Thợ Săn Người bị treo cổ
+    const lynchWinCheck = checkWinCondition(room, { lynchedUserId });
+    if (lynchWinCheck.hasWinner) {
+      const lynchedPlayer = room.players.get(lynchedUserId);
+      if (lynchedPlayer) lynchedPlayer.isAlive = false;
+      room.systemAnnouncements.push(`🃏 ${lynchWinCheck.reason}`);
+      this.finishGame(room, lynchWinCheck);
       return;
     }
 
@@ -767,7 +914,6 @@ export class GameEngine {
     for (const p of room.players.values()) {
       if (p.isSpectatorModerator) continue;
       const isWinner = winnerSet.has(p.userId);
-      // TODO: Thay bằng công thức cộng/trừ điểm Rank chính thức ở giai đoạn mở rộng Rank
       const delta = 0;
       rankDeltas[p.userId] = delta;
       revealedRoles[p.userId] = p.roleId ?? 'villager';
@@ -793,7 +939,6 @@ export class GameEngine {
     room.gameOverSummary = summary;
     room.systemAnnouncements.push(`🏆 KẾT THÚC TRẬN ĐẤU: ${winResult.reason}`);
 
-    // Lưu lịch sử đấu vào Supabase (hoặc fallback repo)
     const host = Array.from(room.players.values()).find((p) => p.isHost);
     void getDatabaseRepository()
       .recordMatchResult({
@@ -810,7 +955,6 @@ export class GameEngine {
         console.error('[Engine] Failed saving match result:', err);
       });
 
-    // Pha tổng kết có thời gian bàn bạc thảo luận ván chơi do Quản trò cài
     this.transitionToPhase(
       room,
       'GAME_OVER',
@@ -849,27 +993,11 @@ export class GameEngine {
     return bestId ?? alphaChoice;
   }
 
-  private formatSeerResult(room: InternalRoomState, target: InternalPlayerState): string {
-    const roleDef = target.roleId ? ROLE_MAP[target.roleId] : undefined;
-    if (room.settings.roleRules.seer_reveal_mode === 'exact_role') {
-      return `Vai trò: ${roleDef?.name ?? target.roleId}`;
-    }
-
-    // Chế độ mặc định: soi ra Phe (Bán Sói chưa hóa Sói soi ra Phe Dân)
-    if (target.effectiveFaction === 'WEREWOLF' || target.roleId === 'white_wolf') {
-      return 'Phe Ma Sói';
-    }
-    if (target.effectiveFaction === 'SOLO') {
-      return 'Phe Độc Lập / Solo';
-    }
-    return 'Phe Dân Làng';
-  }
-
   private afterNightActionSubmitted(room: InternalRoomState, onAllDone: () => void): void {
     roomManager.broadcastRoomState(room);
 
     if (room.settings.hostMode === 'MANUAL_MODERATOR') {
-      return; // Chế độ Quản trò thủ công: cập nhật tracker cho Quản trò thấy, không tự chuyển pha
+      return;
     }
 
     if (this.areAllEligibleNightActorsDone(room)) {
@@ -913,7 +1041,6 @@ export class GameEngine {
       return;
     }
 
-    // Nếu stage không còn ai thao tác (VD: Phù Thủy đã chết/hết bình), vẫn chờ random để không lộ thông tin!
     const durationMs = hasEligible
       ? normalDurationSec * 1000
       : this.getRandomEmptyStageDelayMs(room);

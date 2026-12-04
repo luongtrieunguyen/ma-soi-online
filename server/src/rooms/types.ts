@@ -30,11 +30,16 @@ export interface InternalPlayerState {
   effectiveFaction: FactionWinId | null;
   nightChatGroup: NightChatGroupId | null;
 
-  // Role-specific runtime flags
+  // Role-specific runtime flags (Wave 1 + Wave 2)
   votedForUserId: string | null;
   seerHistory: Array<{ night: number; targetUserId: string; resultLabel: string }>;
+  privateNotices: string[];
   nightActionDone: boolean;
   nightSelectedTargets: string[];
+  nightActionMode: string | null;
+  dayActionUsedToday: boolean;
+  roleCharges: Record<string, number>;
+
   witchHealAvailable: boolean;
   witchPoisonAvailable: boolean;
   protectedLastNightUserId: string | null;
@@ -45,6 +50,23 @@ export interface InternalPlayerState {
   isHypnotized: boolean;
   isSilencedToday: boolean;
   markedTargetUserId: string | null;
+
+  // Wave 2 status flags
+  isRevealedPublicly: boolean;
+  isNightBlocked: boolean;
+  shamanFramedTonight: boolean;
+  pendingDelayedDeathNight: number | null;
+  dousedByArsonist: boolean;
+  bombedExplodesOnNight: number | null;
+  isZombie: boolean;
+  isCultMember: boolean;
+  isBanditAccomplice: boolean;
+  illusionedByIllusionist: boolean;
+  headhunterTargetUserId: string | null;
+  cannibalHungerStacks: number;
+  trapTargetUserId: string | null;
+  copiedDeadRoleUserId: string | null;
+  visitingTargetUserId: string | null; // Kỹ Nữ ngủ nhờ nhà ai đêm nay
 }
 
 export interface InternalRoomState {
@@ -63,10 +85,19 @@ export interface InternalRoomState {
   // Runtime match state
   startedAt: string | null;
   pendingWolfVictimId: string | null;
-  wolfVotes: Record<string, string>; // wolfUserId -> targetUserId
+  wolfVotes: Record<string, string>;
   wolfDoubleKillTonight: boolean;
-  villagerSkillsDisabled: boolean; // Khi Già Làng bị treo cổ
+  villagerSkillsDisabled: boolean;
   pendingHunterUserId: string | null;
+
+  // Wave 2 match-level flags
+  silverPowderTonight: boolean; // Thợ Rèn bảo vệ cả làng đêm tới
+  lynchCancelledToday: boolean; // Người Yêu Hòa Bình / Sói Hòa Bình hủy treo cổ
+  lynchProtectedUserId: string | null; // Hoa Bé Con bảo vệ khỏi treo cổ hôm nay
+  shadowVoteActiveToday: boolean; // Sói Hắc Ám buff phiếu
+  berserkActiveTonight: boolean; // Sói Điên Cuồng xuyên bảo vệ đêm nay
+  kittenInfectTonight: boolean; // Sói Mèo Con lây nhiễm nạn nhân đêm nay
+
   gameOverSummary: GameOverSummary | null;
   createdAt: number;
 }

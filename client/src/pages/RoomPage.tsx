@@ -23,11 +23,13 @@ interface RoomPageProps {
   onForceMute: (targetUserId: string) => void;
   onNightAction: (payload: {
     targetUserIds: string[];
+    actionMode?: string;
     witchAction?: 'heal' | 'poison' | 'both' | 'none';
     healVictim?: boolean;
     poisonTargetId?: string | null;
     chosenFaction?: 'VILLAGER' | 'WEREWOLF';
   }) => void;
+  onDayAction: (targetUserId?: string) => void;
   onVote: (targetUserId: string | null) => void;
   onModAdvancePhase: (targetPhase?: GamePhase) => void;
   onPlayAgain: () => void;
@@ -44,6 +46,7 @@ export function RoomPage({
   onUpdateMicDuration,
   onForceMute,
   onNightAction,
+  onDayAction,
   onVote,
   onModAdvancePhase,
   onPlayAgain,
@@ -79,6 +82,7 @@ export function RoomPage({
             <GameActionCenter
               roomState={roomState}
               onNightAction={onNightAction}
+              onDayAction={onDayAction}
               onVote={onVote}
               onModAdvancePhase={onModAdvancePhase}
               onPlayAgain={onPlayAgain}

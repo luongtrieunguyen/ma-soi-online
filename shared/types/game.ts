@@ -100,8 +100,19 @@ export interface NightActionPrompt {
   bittenVictimId?: string | null; // Dành riêng cho Phù Thủy
   canUseHeal?: boolean;
   canUsePoison?: boolean;
+  actionModes?: Array<{ id: string; label: string; minTargets: number; maxTargets: number }>;
   alreadySubmitted: boolean;
   selectedTargetIds: string[];
+}
+
+export interface DayActionPrompt {
+  roleId: string;
+  title: string;
+  instruction: string;
+  actionKind: 'select_target' | 'activate_self';
+  chargesLeft: number;
+  validTargetIds: string[];
+  alreadyUsedToday: boolean;
 }
 
 export interface ModeratorNightTrackerItem {
@@ -135,6 +146,8 @@ export interface SanitizedRoomState {
   myIsAlive: boolean;
   myIsModerator: boolean;
   nightPrompt: NightActionPrompt | null;
+  dayPrompt: DayActionPrompt | null;
+  privateNotices: string[];
   seerHistory: Array<{ night: number; targetUserId: string; resultLabel: string }>;
   systemAnnouncements: string[];
   allowedChatChannels: ChatChannelType[];

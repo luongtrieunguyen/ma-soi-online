@@ -1,6 +1,23 @@
 import { ROLE_CATALOG, ROLE_MAP, type FactionWinId } from '../../../shared/index';
 import type { InternalPlayerState, InternalRoomState } from '../rooms/types';
 
+const INITIAL_ROLE_CHARGES: Record<string, Record<string, number>> = {
+  night_watchman: { protect: 3 },
+  butcher: { protect: 6 },
+  priest: { holy_water: 1 },
+  medium: { revive: 1 },
+  gunner: { bullet: 2 },
+  flower_child: { save_lynch: 1 },
+  pacifist: { cancel_lynch: 1 },
+  blacksmith: { silver: 1 },
+  nightmare_wolf: { nightmare: 2 },
+  berserk_wolf: { berserk: 1 },
+  shadow_wolf: { shadow: 1 },
+  kitten_wolf: { infect: 1 },
+  pacifist_wolf: { cancel_lynch: 1 },
+  jailer: { execute: 1 },
+};
+
 function shuffleArray<T>(items: T[]): T[] {
   const copy = [...items];
   for (let i = copy.length - 1; i > 0; i -= 1) {
@@ -14,23 +31,18 @@ function shuffleArray<T>(items: T[]): T[] {
 
 function resolveRandomRoleSlot(slotId: string): string {
   const category = slotId as 'rrv' | 'rsv' | 'rww' | 'rvt' | 'rk';
-  // Đợt 1: Ưu tiên bốc từ các role core_wave_1 đã có engine đầy đủ trong nhóm tương ứng
-  const corePool = ROLE_CATALOG.filter(
-    (r) =>
-      r.randomPoolCategory === category &&
-      r.implementationTier === 'core_wave_1' &&
-      !r.isRandomSlot,
+  const pool = ROLE_CATALOG.filter(
+    (r) => r.randomPoolCategory === category && !r.isRandomSlot,
   );
-  if (corePool.length > 0) {
-    const picked = corePool[Math.floor(Math.random() * corePool.length)];
+  if (pool.length > 0) {
+    const picked = pool[Math.floor(Math.random() * pool.length)];
     if (picked) return picked.id;
   }
 
-  // Fallback nếu pool rỗng
   if (category === 'rww') return 'werewolf';
   if (category === 'rsv') return 'seer';
   if (category === 'rvt') return 'fool';
-  if (category === 'rk') return 'white_wolf';
+  if (category === 'rk') return 'serial_killer';
   return 'villager';
 }
 
@@ -66,8 +78,12 @@ export function assignRoleToPlayer(
   player.isAlive = true;
   player.votedForUserId = null;
   player.seerHistory = [];
+  player.privateNotices = [];
   player.nightActionDone = false;
   player.nightSelectedTargets = [];
+  player.nightActionMode = null;
+  player.dayActionUsedToday = false;
+  player.roleCharges = { ...(INITIAL_ROLE_CHARGES[roleId] ?? {}) };
   player.witchHealAvailable = roleId === 'witch';
   player.witchPoisonAvailable = roleId === 'witch';
   player.protectedLastNightUserId = null;
@@ -78,6 +94,21 @@ export function assignRoleToPlayer(
   player.isHypnotized = false;
   player.isSilencedToday = false;
   player.markedTargetUserId = null;
+  player.isRevealedPublicly = false;
+  player.isNightBlocked = false;
+  player.shamanFramedTonight = false;
+  player.pendingDelayedDeathNight = null;
+  player.dousedByArsonist = false;
+  player.bombedExplodesOnNight = null;
+  player.isZombie = roleId === 'zombie';
+  player.isCultMember = roleId === 'cult_leader';
+  player.isBanditAccomplice = roleId === 'bandit';
+  player.illusionedByIllusionist = false;
+  player.headhunterTargetUserId = null;
+  player.cannibalHungerStacks = 0;
+  player.trapTargetUserId = null;
+  player.copiedDeadRoleUserId = null;
+  player.visitingTargetUserId = null;
 }
 
 export function dealRolesToPlayers(room: InternalRoomState): void {
@@ -90,4 +121,22 @@ export function dealRolesToPlayers(room: InternalRoomState): void {
     const roleId = deck[index] ?? 'villager';
     assignRoleToPlayer(player, roleId);
   });
+
+  // Giao mục tiêu bí mật cho Thợ Săn Người (Headhunter)
+  const villagerCandidates = activePlayers.filter((p) => p.effectiveFaction === 'VILLAGER');
+  for (const player of activePlayers) {
+    if (player.roleId === 'headhunter') {
+      const pool = villagerCandidates.filter((c) => c.userId !== player.userId);
+      const fallbackPool = activePlayers.filter((c) => c.userId !== player.userId);
+      const target =
+        pool[Math.floor(Math.random() * pool.length)] ??
+        fallbackPool[Math.floor(Math.random() * fallbackPool.length)];
+      if (target) {
+        player.headhunterTargetUserId = target.userId;
+        player.privateNotices.push(
+          `🎯 Mục tiêu bí mật của bạn là ${target.displayName}. Hãy dẫn dắt làng treo cổ người này!`,
+        );
+      }
+    }
+  }
 }

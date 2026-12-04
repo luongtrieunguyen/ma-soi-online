@@ -190,6 +190,16 @@ export function App() {
             },
           );
         }}
+        onDayAction={(targetUserId) => {
+          setRoomError(null);
+          socket.emit(
+            'game:day_action',
+            { roomId: roomState.roomId, ...(targetUserId ? { targetUserId } : {}) },
+            (res) => {
+              if (!res.ok) setRoomError(res.error ?? 'Không thể dùng kỹ năng ban ngày.');
+            },
+          );
+        }}
         onVote={(targetUserId) => {
           setRoomError(null);
           socket.emit(

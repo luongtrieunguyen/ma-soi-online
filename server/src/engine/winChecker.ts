@@ -10,6 +10,21 @@ export type WinCheckResult =
       winnerUserIds: string[];
     };
 
+const SOLO_KILLER_ROLES = new Set([
+  'white_wolf',
+  'serial_killer',
+  'arsonist',
+  'bomber',
+  'cannibal',
+  'hacker',
+  'illusionist',
+  'shapeshifter_wolf',
+  'bandit',
+  'zombie',
+  'cult_leader',
+  'pied_piper',
+]);
+
 function isCrossFactionLoversCouple(
   room: InternalRoomState,
   p1: InternalPlayerState,
@@ -32,7 +47,7 @@ export function checkWinCondition(
   );
   const alivePlayers = allPlayers.filter((p) => p.isAlive);
 
-  // 1. Thằng Ngố (Fool) bị treo cổ ban ngày -> thắng ngay lập tức
+  // 1. Thằng Ngố hoặc Thợ Săn Người thắng ngay khi treo cổ đúng mục tiêu
   if (context.lynchedUserId) {
     const lynched = room.players.get(context.lynchedUserId);
     if (lynched && lynched.roleId === 'fool') {
@@ -43,9 +58,21 @@ export function checkWinCondition(
         winnerUserIds: [lynched.userId],
       };
     }
+
+    const winningHeadhunter = alivePlayers.find(
+      (p) => p.roleId === 'headhunter' && p.headhunterTargetUserId === context.lynchedUserId,
+    );
+    if (winningHeadhunter) {
+      return {
+        hasWinner: true,
+        winningFaction: 'SOLO',
+        reason: `${winningHeadhunter.displayName} (Thợ Săn Người) đã khiến làng treo cổ đúng mục tiêu!`,
+        winnerUserIds: [winningHeadhunter.userId],
+      };
+    }
   }
 
-  // 2. Kẻ Thổi Sáo (Pied Piper) thôi miên hết người sống còn lại -> thắng ngay
+  // 2. Kẻ Thổi Sáo thôi miên hết người còn sống
   const alivePiedPiper = alivePlayers.find((p) => p.roleId === 'pied_piper');
   if (alivePiedPiper) {
     const others = alivePlayers.filter((p) => p.userId !== alivePiedPiper.userId);
@@ -59,7 +86,35 @@ export function checkWinCondition(
     }
   }
 
-  // 3. Cặp Đôi khác phe còn sống cuối cùng
+  // 3. Xác Sống / Giáo Phái / Côn Đồ kiểm soát toàn bộ người sống
+  if (alivePlayers.length > 0 && alivePlayers.every((p) => p.isZombie)) {
+    return {
+      hasWinner: true,
+      winningFaction: 'SOLO',
+      reason: 'Toàn bộ ngôi làng đã bị biến thành Xác Sống!',
+      winnerUserIds: alivePlayers.map((p) => p.userId),
+    };
+  }
+
+  if (alivePlayers.length > 0 && alivePlayers.every((p) => p.isCultMember)) {
+    return {
+      hasWinner: true,
+      winningFaction: 'SOLO',
+      reason: 'Toàn bộ người sống đã quy phục Giáo Phái!',
+      winnerUserIds: alivePlayers.map((p) => p.userId),
+    };
+  }
+
+  if (alivePlayers.length > 0 && alivePlayers.every((p) => p.isBanditAccomplice)) {
+    return {
+      hasWinner: true,
+      winningFaction: 'SOLO',
+      reason: 'Băng Côn Đồ đã hoàn toàn kiểm soát ngôi làng!',
+      winnerUserIds: alivePlayers.map((p) => p.userId),
+    };
+  }
+
+  // 4. Cặp Đôi khác phe sống sót cuối cùng
   if (alivePlayers.length === 2) {
     const [p1, p2] = alivePlayers;
     if (p1 && p2 && isCrossFactionLoversCouple(room, p1, p2)) {
@@ -72,18 +127,20 @@ export function checkWinCondition(
     }
   }
 
-  // 4. Sói Trắng là người duy nhất sống sót cuối cùng
-  if (alivePlayers.length === 1 && alivePlayers[0]?.roleId === 'white_wolf') {
-    const ww = alivePlayers[0];
-    return {
-      hasWinner: true,
-      winningFaction: 'SOLO',
-      reason: `${ww.displayName} (Người Sói Trắng) là kẻ duy nhất sống sót cuối cùng!`,
-      winnerUserIds: [ww.userId],
-    };
+  // 5. Một Sát Thủ Solo / Sói Trắng sống sót duy nhất cuối cùng
+  if (alivePlayers.length === 1) {
+    const sole = alivePlayers[0]!;
+    if (sole.roleId && SOLO_KILLER_ROLES.has(sole.roleId)) {
+      return {
+        hasWinner: true,
+        winningFaction: 'SOLO',
+        reason: `${sole.displayName} là kẻ sống sót duy nhất cuối cùng và giành chiến thắng Solo!`,
+        winnerUserIds: [sole.userId],
+      };
+    }
   }
 
-  // 5. Toàn bộ cùng chết -> Hòa
+  // 6. Toàn bộ cùng chết -> Hòa
   if (alivePlayers.length === 0) {
     return {
       hasWinner: true,
@@ -93,17 +150,18 @@ export function checkWinCondition(
     };
   }
 
-  // 6. So sánh Phe Sói vs Phe Dân & Phe khác
+  // 7. So sánh Phe Sói vs Phe Dân & Thế lực Solo đang sống
   const aliveWolves = alivePlayers.filter(
     (p) => p.effectiveFaction === 'WEREWOLF' || p.roleId === 'white_wolf',
   );
   const aliveNonWolves = alivePlayers.filter(
     (p) => p.effectiveFaction !== 'WEREWOLF' && p.roleId !== 'white_wolf',
   );
-  const aliveWhiteWolf = alivePlayers.some((p) => p.roleId === 'white_wolf');
-  const aliveSoloThreat = Boolean(alivePiedPiper) || aliveWhiteWolf;
+  const aliveSoloThreats = alivePlayers.filter(
+    (p) => p.roleId && SOLO_KILLER_ROLES.has(p.roleId),
+  );
 
-  if (aliveWolves.length === 0 && !aliveSoloThreat) {
+  if (aliveWolves.length === 0 && aliveSoloThreats.length === 0) {
     const villagerWinners = allPlayers
       .filter((p) => p.effectiveFaction === 'VILLAGER')
       .map((p) => p.userId);
@@ -115,7 +173,11 @@ export function checkWinCondition(
     };
   }
 
-  if (aliveWolves.length > 0 && aliveWolves.length >= aliveNonWolves.length && !aliveWhiteWolf) {
+  if (
+    aliveWolves.length > 0 &&
+    aliveWolves.length >= aliveNonWolves.length &&
+    aliveSoloThreats.length === 0
+  ) {
     const wolfWinners = allPlayers
       .filter((p) => p.effectiveFaction === 'WEREWOLF')
       .map((p) => p.userId);

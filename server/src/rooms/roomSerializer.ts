@@ -7,7 +7,7 @@ import {
   type RoomPlayerView,
   type SanitizedRoomState,
 } from '../../../shared/index';
-import { buildNightPromptForPlayer } from '../engine/nightPrompts';
+import { buildDayPromptForPlayer, buildNightPromptForPlayer } from '../engine/nightPrompts';
 import type { InternalPlayerState, InternalRoomState } from './types';
 
 export function isNightPhase(phase: InternalRoomState['phase']): boolean {
@@ -152,11 +152,30 @@ function canViewerSeePlayerRole(
   return false;
 }
 
+export function getPlayerVoteWeight(
+  room: InternalRoomState,
+  player: InternalPlayerState,
+): number {
+  let weight = 1;
+  if (
+    player.roleId === 'village_chief' &&
+    room.settings.roleRules.village_chief_mode === 'double_vote'
+  ) {
+    weight = 2;
+  } else if (player.roleId === 'mayor' && player.isRevealedPublicly) {
+    weight = 2;
+  }
+  if (room.shadowVoteActiveToday && player.effectiveFaction === 'WEREWOLF') {
+    weight += 1;
+  }
+  return weight;
+}
+
 function buildVoteCounts(room: InternalRoomState): Record<string, number> {
   const counts: Record<string, number> = {};
   for (const player of room.players.values()) {
     if (!player.isAlive || player.isSpectatorModerator || !player.votedForUserId) continue;
-    const weight = player.roleId === 'village_chief' && room.settings.roleRules.village_chief_mode === 'double_vote' ? 2 : 1;
+    const weight = getPlayerVoteWeight(room, player);
     counts[player.votedForUserId] = (counts[player.votedForUserId] ?? 0) + weight;
   }
   return counts;
@@ -225,6 +244,8 @@ export function serializeRoomForUser(
 
       if (canSeeRole && p.roleId) {
         view.revealedRoleId = p.roleId;
+      } else if (p.isRevealedPublicly && p.roleId) {
+        view.revealedRoleId = p.roleId;
       }
       if (isWolfTeammate) {
         view.isWolfTeammate = true;
@@ -258,6 +279,8 @@ export function serializeRoomForUser(
     myIsAlive: viewer.isAlive,
     myIsModerator: viewer.isSpectatorModerator,
     nightPrompt: resolvedNightPrompt,
+    dayPrompt: buildDayPromptForPlayer(room, viewer),
+    privateNotices: viewer.privateNotices.slice(-10),
     seerHistory: viewer.seerHistory,
     systemAnnouncements: room.systemAnnouncements.slice(-15),
     allowedChatChannels: getAllowedChatChannelsForPlayer(room, viewer),
