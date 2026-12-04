@@ -107,6 +107,16 @@ export function registerSocketHandlers(io: AppSocketServer): void {
       cb?.();
     });
 
+    socket.on('room:kick', (payload, cb) => {
+      const userId = socket.data.userId;
+      if (!userId) {
+        cb({ ok: false, error: 'Phiên socket chưa xác thực người dùng.' });
+        return;
+      }
+      const result = roomManager.kickPlayer(payload.roomId, userId, payload.targetUserId);
+      cb(result.ok ? { ok: true } : { ok: false, error: result.error });
+    });
+
     socket.on('room:update_settings', (payload, cb) => {
       const userId = socket.data.userId;
       if (!userId) {
@@ -114,6 +124,9 @@ export function registerSocketHandlers(io: AppSocketServer): void {
         return;
       }
       const result = roomManager.updateSettingsInRoom(payload.roomId, userId, payload.patch);
+      if (result.ok) {
+        gameEngine.applyLiveTimerPatch(result.room, payload.patch);
+      }
       cb(result.ok ? { ok: true } : { ok: false, error: result.error });
     });
 
@@ -202,6 +215,21 @@ export function registerSocketHandlers(io: AppSocketServer): void {
       cb(result.ok ? { ok: true } : { ok: false, error: result.error });
     });
 
+    socket.on('game:agree_skip_speaking', (payload, cb) => {
+      const userId = socket.data.userId;
+      if (!userId) {
+        cb({ ok: false, error: 'Phiên socket chưa xác thực.' });
+        return;
+      }
+      const room = roomManager.getRoom(payload.roomId);
+      if (!room) {
+        cb({ ok: false, error: 'Phòng không tồn tại.' });
+        return;
+      }
+      const result = gameEngine.toggleAgreeSkipSpeaking(room, userId);
+      cb(result.ok ? { ok: true } : { ok: false, error: result.error });
+    });
+
     socket.on('chat:send', (payload, cb) => {
       const userId = socket.data.userId;
       if (!userId) {
@@ -287,7 +315,14 @@ export function registerSocketHandlers(io: AppSocketServer): void {
 
     socket.on('disconnect', (reason) => {
       console.log(`[Socket] Disconnected: ${socket.id} (${reason})`);
+      const roomId = socket.data.roomId;
       roomManager.handleSocketDisconnect(socket.id);
+      if (roomId) {
+        const room = roomManager.getRoom(roomId);
+        if (room && room.phase === 'DAY_SPEAKING') {
+          gameEngine.checkSkipSpeakingThreshold(room);
+        }
+      }
     });
   });
 }

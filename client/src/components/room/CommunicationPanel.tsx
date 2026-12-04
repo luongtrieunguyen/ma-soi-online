@@ -15,6 +15,7 @@ interface CommunicationPanelProps {
   messages: ChatMessage[];
   onSendChat: (channel: ChatChannelType, content: string, targetUserId?: string) => void;
   isMicOn: boolean;
+  isMicUnlimited: boolean;
   micRemainingSec: number;
   isDeafened: boolean;
   hasTurn: boolean;
@@ -38,6 +39,7 @@ export function CommunicationPanel({
   messages,
   onSendChat,
   isMicOn,
+  isMicUnlimited,
   micRemainingSec,
   isDeafened,
   hasTurn,
@@ -93,10 +95,13 @@ export function CommunicationPanel({
     setDraft('');
   };
 
-  const micProgressPct =
-    isMicOn && roomState.settings.micDurationSec > 0
-      ? Math.min(100, Math.round((micRemainingSec / roomState.settings.micDurationSec) * 100))
-      : 0;
+  const micProgressPct = isMicOn
+    ? isMicUnlimited
+      ? 100
+      : roomState.settings.micDurationSec > 0
+        ? Math.min(100, Math.round((micRemainingSec / roomState.settings.micDurationSec) * 100))
+        : 0
+    : 0;
 
   return (
     <aside className="flex h-[620px] flex-col overflow-hidden rounded-2xl border border-white/10 bg-slate-900/85 backdrop-blur-xl">
@@ -115,8 +120,12 @@ export function CommunicationPanel({
             {isMicOn ? <Mic className="h-4 w-4" /> : <MicOff className="h-4 w-4 text-slate-400" />}
             <span>
               {isMicOn
-                ? `Đang nói (${micRemainingSec}s)`
-                : `Bật Mic (${roomState.settings.micDurationSec}s)`}
+                ? isMicUnlimited
+                  ? 'Đang nói (Vĩnh viễn ∞)'
+                  : `Đang nói (${micRemainingSec}s)`
+                : isMicUnlimited
+                  ? 'Bật Mic (Vĩnh viễn)'
+                  : `Bật Mic (${roomState.settings.micDurationSec}s)`}
             </span>
           </button>
 

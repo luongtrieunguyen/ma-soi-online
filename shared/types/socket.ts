@@ -24,6 +24,10 @@ export interface ClientToServerEvents {
     cb: (res: SocketResponse<SanitizedRoomState>) => void,
   ) => void;
   'room:leave': (payload: { userId: string; roomId: string }, cb?: () => void) => void;
+  'room:kick': (
+    payload: { roomId: string; targetUserId: string },
+    cb: (res: SocketResponse) => void,
+  ) => void;
   'room:start': (payload: { roomId: string }, cb: (res: SocketResponse) => void) => void;
   'room:play_again': (payload: { roomId: string }, cb: (res: SocketResponse) => void) => void;
   'room:update_settings': (
@@ -59,6 +63,10 @@ export interface ClientToServerEvents {
   ) => void;
   'game:vote': (
     payload: { roomId: string; targetUserId: string | null },
+    cb: (res: SocketResponse) => void,
+  ) => void;
+  'game:agree_skip_speaking': (
+    payload: { roomId: string },
     cb: (res: SocketResponse) => void,
   ) => void;
   'chat:send': (

@@ -97,6 +97,7 @@ export function useWebRTCVoice(params: {
   const myPlayer = roomState?.players.find((p) => p.userId === roomState.myUserId) ?? null;
   const isMicOn = Boolean(myPlayer?.isMicOn);
   const micEndsAt = myPlayer?.micEndsAt ?? null;
+  const isMicUnlimited = Boolean(roomState?.settings.micUnlimited);
   const micRemainingSec =
     isMicOn && micEndsAt ? Math.max(0, Math.ceil((micEndsAt - nowMs) / 1000)) : 0;
 
@@ -449,6 +450,7 @@ export function useWebRTCVoice(params: {
 
   return {
     isMicOn,
+    isMicUnlimited,
     micRemainingSec,
     isDeafened,
     setIsDeafened,

@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react';
-import { Crown, Heart, Mic, MicOff, Skull, Vote, WifiOff } from 'lucide-react';
+import { Crown, Heart, Mic, MicOff, Skull, UserX, Vote, WifiOff } from 'lucide-react';
 import type { RoomPlayerView, SanitizedRoomState } from '@shared/index';
 import { getAvatarGradient, getRoleName } from '../../utils/roleHelpers';
 
 interface PlayerGridProps {
   roomState: SanitizedRoomState;
   onForceMute: (targetUserId: string) => void;
+  onKickPlayer: (targetUserId: string) => void;
 }
 
-export function PlayerGrid({ roomState, onForceMute }: PlayerGridProps) {
+export function PlayerGrid({ roomState, onForceMute, onKickPlayer }: PlayerGridProps) {
   const [nowMs, setNowMs] = useState(() => Date.now());
   const hasAnyMicOn = roomState.players.some((p) => p.isMicOn && p.micEndsAt);
 
@@ -115,8 +116,19 @@ export function PlayerGrid({ roomState, onForceMute }: PlayerGridProps) {
           <div className="flex items-center gap-1.5">
             {player.isMicOn && (
               <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-300">
-                🎙 {micSecLeft}s
+                🎙 {player.micEndsAt === null ? '∞' : `${micSecLeft}s`}
               </span>
+            )}
+            {amIHost && roomState.phase === 'LOBBY' && !isMe && (
+              <button
+                type="button"
+                onClick={() => onKickPlayer(player.userId)}
+                className="inline-flex items-center gap-1 rounded-lg bg-rose-500/20 px-2 py-0.5 text-[10px] font-semibold text-rose-300 hover:bg-rose-500/35"
+                title="Mời người chơi này ra khỏi phòng"
+              >
+                <UserX className="h-3 w-3" />
+                <span>Kick</span>
+              </button>
             )}
             {amIHost && player.isMicOn && !isMe && (
               <button

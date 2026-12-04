@@ -69,19 +69,22 @@ export class VoiceController {
       return { ok: false, error: permission.reason };
     }
 
-    if (player.isMicOn && player.micEndsAt && player.micEndsAt > Date.now()) {
+    if (player.isMicOn && (room.settings.micUnlimited || (player.micEndsAt && player.micEndsAt > Date.now()))) {
       return { ok: true };
     }
 
-    const durationMs = room.settings.micDurationSec * 1000;
-    const now = Date.now();
     this.clearMicTimer(player);
-
     player.isMicOn = true;
-    player.micEndsAt = now + durationMs;
-    player.micTimer = setTimeout(() => {
-      this.forceOffMic(room, userId, 'timeout');
-    }, durationMs);
+
+    if (room.settings.micUnlimited) {
+      player.micEndsAt = null;
+    } else {
+      const durationMs = room.settings.micDurationSec * 1000;
+      player.micEndsAt = Date.now() + durationMs;
+      player.micTimer = setTimeout(() => {
+        this.forceOffMic(room, userId, 'timeout');
+      }, durationMs);
+    }
 
     roomManager.broadcastRoomState(room);
     return { ok: true };
@@ -144,12 +147,19 @@ export class VoiceController {
 
   public rescheduleActiveMicsOnDurationChange(room: InternalRoomState): void {
     const now = Date.now();
-    const maxEnd = now + room.settings.micDurationSec * 1000;
+    const durationMs = room.settings.micDurationSec * 1000;
+    const maxEnd = now + durationMs;
 
     for (const player of room.players.values()) {
-      if (!player.isMicOn || !player.micEndsAt) continue;
+      if (!player.isMicOn) continue;
 
-      const targetEnd = Math.min(player.micEndsAt, maxEnd);
+      if (room.settings.micUnlimited) {
+        this.clearMicTimer(player);
+        player.micEndsAt = null;
+        continue;
+      }
+
+      const targetEnd = player.micEndsAt === null ? maxEnd : Math.min(player.micEndsAt, maxEnd);
       const remainingMs = targetEnd - now;
 
       if (remainingMs <= 0) {

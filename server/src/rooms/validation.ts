@@ -30,6 +30,14 @@ export function validateAndNormalizeRoomSettings(input: Partial<RoomSettings>): 
 
   const maxPlayers = clampNumber(input.maxPlayers, 4, 24, 8);
   const hostMode = input.hostMode === 'MANUAL_MODERATOR' ? 'MANUAL_MODERATOR' : 'AUTO_PLAY';
+  const micUnlimited = Boolean(input.micUnlimited);
+
+  if (!micUnlimited && input.micDurationSec !== undefined && Number(input.micDurationSec) > 300) {
+    return {
+      ok: false,
+      error: 'Thời gian bật mic tối đa là 300 giây (hoặc bật chế độ Mic vĩnh viễn).',
+    };
+  }
 
   const cleanedRoleCounts: Record<string, number> = {};
   if (input.roleCounts && typeof input.roleCounts === 'object') {
@@ -61,6 +69,7 @@ export function validateAndNormalizeRoomSettings(input: Partial<RoomSettings>): 
     roomName,
     maxPlayers,
     hostMode,
+    micUnlimited,
     micDurationSec: clampNumber(input.micDurationSec, 5, 300, 30),
     daySpeakingDurationSec: clampNumber(input.daySpeakingDurationSec, 20, 600, 120),
     dayVotingDurationSec: clampNumber(input.dayVotingDurationSec, 15, 180, 45),

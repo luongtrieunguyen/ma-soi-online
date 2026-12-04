@@ -280,6 +280,10 @@ export function serializeRoomForUser(
     myIsModerator: viewer.isSpectatorModerator,
     nightPrompt: resolvedNightPrompt,
     dayPrompt: buildDayPromptForPlayer(room, viewer),
+    skipSpeakingAgreedUserIds: Array.from(room.skipSpeakingAgreedUserIds),
+    skipSpeakingRequiredCount: Array.from(room.players.values()).filter(
+      (p) => !p.isSpectatorModerator && p.isAlive && p.isConnected,
+    ).length,
     privateNotices: viewer.privateNotices.slice(-10),
     seerHistory: viewer.seerHistory,
     systemAnnouncements: room.systemAnnouncements.slice(-15),

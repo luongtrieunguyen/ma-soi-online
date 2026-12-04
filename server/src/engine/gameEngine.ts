@@ -25,6 +25,7 @@ interface RoomEngineScratch {
   pendingWolfExtraVictimId: string | null;
   pendingHunterQueue: string[];
   hunterReturnPhase: 'DAY_SPEAKING' | 'NIGHT_NEXT';
+  activeTimeoutCallback: (() => void) | null;
 }
 
 export class GameEngine {
@@ -39,6 +40,7 @@ export class GameEngine {
         pendingWolfExtraVictimId: null,
         pendingHunterQueue: [],
         hunterReturnPhase: 'DAY_SPEAKING',
+        activeTimeoutCallback: null,
       };
       this.scratchByRoom.set(roomId, scratch);
     }
@@ -80,6 +82,7 @@ export class GameEngine {
     room.pendingWolfVictimId = null;
     room.wolfVotes = {};
     room.pendingHunterUserId = null;
+    room.skipSpeakingAgreedUserIds.clear();
     room.silverPowderTonight = false;
     room.lynchCancelledToday = false;
     room.lynchProtectedUserId = null;
@@ -771,14 +774,18 @@ export class GameEngine {
   }
 
   private enterDaySpeaking(room: InternalRoomState): void {
+    room.skipSpeakingAgreedUserIds.clear();
     for (const p of room.players.values()) {
       p.votedForUserId = null;
       p.jailTargetUserId = null;
       p.jailedByUserId = null;
     }
 
+    const micHint = room.settings.micUnlimited
+      ? 'Không giới hạn giờ mic'
+      : `tối đa ${room.settings.micDurationSec}s/lượt`;
     room.systemAnnouncements.push(
-      `🗣️ Ngày ${room.dayNumber} — Thảo luận! Bấm Mic để phát biểu (tối đa ${room.settings.micDurationSec}s/lượt).`,
+      `🗣️ Ngày ${room.dayNumber} — Thảo luận! Bấm Mic để phát biểu (${micHint}).`,
     );
 
     this.transitionToPhase(
@@ -787,6 +794,88 @@ export class GameEngine {
       room.settings.daySpeakingDurationSec * 1000,
       () => this.enterDayVoting(room),
     );
+  }
+
+  public toggleAgreeSkipSpeaking(
+    room: InternalRoomState,
+    userId: string,
+  ): { ok: true } | { ok: false; error: string } {
+    if (room.phase !== 'DAY_SPEAKING') {
+      return { ok: false, error: 'Chỉ dùng được trong pha Thảo luận ban ngày.' };
+    }
+    const player = room.players.get(userId);
+    if (!player || !player.isAlive || player.isSpectatorModerator || !player.isConnected) {
+      return { ok: false, error: 'Chỉ người chơi còn sống đang online mới được đồng ý bỏ phiếu.' };
+    }
+
+    if (room.skipSpeakingAgreedUserIds.has(userId)) {
+      room.skipSpeakingAgreedUserIds.delete(userId);
+    } else {
+      room.skipSpeakingAgreedUserIds.add(userId);
+    }
+
+    this.checkSkipSpeakingThreshold(room);
+    return { ok: true };
+  }
+
+  public checkSkipSpeakingThreshold(room: InternalRoomState): void {
+    if (room.phase !== 'DAY_SPEAKING') return;
+    const activeAlive = Array.from(room.players.values()).filter(
+      (p) => !p.isSpectatorModerator && p.isAlive && p.isConnected,
+    );
+    if (
+      activeAlive.length > 0 &&
+      activeAlive.every((p) => room.skipSpeakingAgreedUserIds.has(p.userId))
+    ) {
+      if (room.phaseTimer) {
+        clearTimeout(room.phaseTimer);
+        room.phaseTimer = null;
+      }
+      room.skipSpeakingAgreedUserIds.clear();
+      room.systemAnnouncements.push(
+        '⏩ Toàn bộ người chơi còn sống (trừ AFK) đã đồng ý chuyển ngay sang Bỏ phiếu!',
+      );
+      this.enterDayVoting(room);
+      return;
+    }
+    roomManager.broadcastRoomState(room);
+  }
+
+  public applyLiveTimerPatch(
+    room: InternalRoomState,
+    patch: {
+      daySpeakingDurationSec?: number;
+      dayVotingDurationSec?: number;
+      nightStageDurationSec?: number;
+      witchStageDurationSec?: number;
+      postGameDurationSec?: number;
+    },
+  ): void {
+    if (room.settings.hostMode === 'MANUAL_MODERATOR' || !room.phaseEndsAt) {
+      return;
+    }
+    const scratch = this.getScratch(room.roomId);
+    if (!scratch.activeTimeoutCallback) return;
+
+    let newDurationSec: number | null = null;
+    if (room.phase === 'DAY_SPEAKING' && patch.daySpeakingDurationSec !== undefined) {
+      newDurationSec = room.settings.daySpeakingDurationSec;
+    } else if (room.phase === 'DAY_VOTING' && patch.dayVotingDurationSec !== undefined) {
+      newDurationSec = room.settings.dayVotingDurationSec;
+    } else if (
+      (room.phase === 'NIGHT_SETUP' || room.phase === 'NIGHT_MAIN') &&
+      patch.nightStageDurationSec !== undefined
+    ) {
+      newDurationSec = room.settings.nightStageDurationSec;
+    } else if (room.phase === 'NIGHT_WITCH' && patch.witchStageDurationSec !== undefined) {
+      newDurationSec = room.settings.witchStageDurationSec;
+    } else if (room.phase === 'GAME_OVER' && patch.postGameDurationSec !== undefined) {
+      newDurationSec = room.settings.postGameDurationSec;
+    }
+
+    if (newDurationSec === null) return;
+    const cb = scratch.activeTimeoutCallback;
+    this.transitionToPhase(room, room.phase, newDurationSec * 1000, cb);
   }
 
   private enterDayVoting(room: InternalRoomState): void {
@@ -1069,6 +1158,9 @@ export class GameEngine {
     room.phase = phase;
     voiceController.enforcePhaseVoiceRules(room);
 
+    const scratch = this.getScratch(room.roomId);
+    scratch.activeTimeoutCallback = onTimeout;
+
     if (room.settings.hostMode === 'MANUAL_MODERATOR') {
       room.phaseEndsAt = null;
       room.isWaitingManualAdvance = true;
@@ -1077,6 +1169,7 @@ export class GameEngine {
       room.phaseEndsAt = Date.now() + autoDurationMs;
       room.phaseTimer = setTimeout(() => {
         room.phaseTimer = null;
+        scratch.activeTimeoutCallback = null;
         onTimeout();
       }, autoDurationMs);
     }

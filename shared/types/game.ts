@@ -26,7 +26,8 @@ export interface RoomSettings {
   roomName: string;
   maxPlayers: number;
   hostMode: HostMode;
-  micDurationSec: number; // Thời gian giữ mic tối đa mỗi lượt nói (Quản trò chỉnh được trong trận)
+  micUnlimited: boolean; // true = bật mic vĩnh viễn không tự ngắt theo giờ
+  micDurationSec: number; // Thời gian giữ mic tối đa (5-300 giây) khi micUnlimited = false
   daySpeakingDurationSec: number;
   dayVotingDurationSec: number;
   nightStageDurationSec: number;
@@ -147,6 +148,8 @@ export interface SanitizedRoomState {
   myIsModerator: boolean;
   nightPrompt: NightActionPrompt | null;
   dayPrompt: DayActionPrompt | null;
+  skipSpeakingAgreedUserIds: string[];
+  skipSpeakingRequiredCount: number;
   privateNotices: string[];
   seerHistory: Array<{ night: number; targetUserId: string; resultLabel: string }>;
   systemAnnouncements: string[];

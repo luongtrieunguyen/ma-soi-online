@@ -133,6 +133,7 @@ export function createDefaultRoomSettings(): RoomSettings {
     roomName: 'Làng Ma Sói Mới',
     maxPlayers: 8,
     hostMode: 'AUTO_PLAY',
+    micUnlimited: false,
     micDurationSec: 30,
     daySpeakingDurationSec: 120,
     dayVotingDurationSec: 45,

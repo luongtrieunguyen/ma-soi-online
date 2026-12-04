@@ -150,6 +150,7 @@ export class RoomManager {
       wolfDoubleKillTonight: false,
       villagerSkillsDisabled: false,
       pendingHunterUserId: null,
+      skipSpeakingAgreedUserIds: new Set<string>(),
       silverPowderTonight: false,
       lynchCancelledToday: false,
       lynchProtectedUserId: null,
@@ -266,8 +267,58 @@ export class RoomManager {
       this.promoteNextHost(room);
     }
 
+    room.skipSpeakingAgreedUserIds.delete(userId);
     this.broadcastRoomState(room);
     this.broadcastLobbyUpdate();
+  }
+
+  public kickPlayer(
+    roomId: string,
+    actorUserId: string,
+    targetUserId: string,
+  ): { ok: true } | { ok: false; error: string } {
+    const room = this.rooms.get(roomId);
+    if (!room) return { ok: false, error: 'Phòng không tồn tại.' };
+
+    const actor = room.players.get(actorUserId);
+    if (!actor || !actor.isHost) {
+      return { ok: false, error: 'Chỉ Quản trò / Chủ phòng mới có quyền kick người chơi.' };
+    }
+    if (room.phase !== 'LOBBY') {
+      return { ok: false, error: 'Chỉ có thể kick người chơi khi đang ở phòng chờ.' };
+    }
+    if (targetUserId === actorUserId) {
+      return { ok: false, error: 'Không thể tự kick chính mình.' };
+    }
+
+    const target = room.players.get(targetUserId);
+    if (!target) {
+      return { ok: false, error: 'Người chơi không có trong phòng.' };
+    }
+
+    const targetSocketId = target.socketId;
+    if (target.disconnectTimer) clearTimeout(target.disconnectTimer);
+    if (target.micTimer) clearTimeout(target.micTimer);
+
+    room.players.delete(targetUserId);
+    this.userToRoom.delete(targetUserId);
+    room.systemAnnouncements.push(`🚫 ${target.displayName} đã bị Quản trò mời ra khỏi phòng.`);
+
+    if (targetSocketId && this.io) {
+      this.io.to(targetSocketId).emit('room:kicked_to_lobby', {
+        reason: 'Bạn đã bị Quản trò mời ra khỏi phòng.',
+      });
+      const sock = this.io.sockets?.sockets?.get(targetSocketId);
+      if (sock) {
+        void sock.leave(`room:${roomId}`);
+        void sock.join('lobby');
+        delete sock.data.roomId;
+      }
+    }
+
+    this.broadcastRoomState(room);
+    this.broadcastLobbyUpdate();
+    return { ok: true };
   }
 
   public handleSocketDisconnect(socketId: string): void {
@@ -321,12 +372,38 @@ export class RoomManager {
       return { ok: false, error: 'Chỉ Quản trò / Chủ phòng mới được chỉnh cài đặt.' };
     }
 
-    // Cho phép chỉnh thời gian mic & thời gian pha ngay trong trận
-    if (patch.micDurationSec !== undefined) {
-      room.settings.micDurationSec = clampNumber(patch.micDurationSec, 5, 300, room.settings.micDurationSec);
+    // Cho phép chỉnh thời gian mic & thời gian các pha ngay trong trận
+    const nextMicUnlimited =
+      patch.micUnlimited !== undefined
+        ? Boolean(patch.micUnlimited)
+        : room.settings.micUnlimited;
+
+    if (
+      !nextMicUnlimited &&
+      patch.micDurationSec !== undefined &&
+      Number(patch.micDurationSec) > 300
+    ) {
+      return {
+        ok: false,
+        error: 'Thời gian bật mic tối đa là 300 giây (hoặc bật chế độ Mic vĩnh viễn).',
+      };
+    }
+
+    if (patch.micUnlimited !== undefined || patch.micDurationSec !== undefined) {
+      room.settings.micUnlimited = nextMicUnlimited;
+      if (patch.micDurationSec !== undefined) {
+        room.settings.micDurationSec = clampNumber(
+          patch.micDurationSec,
+          5,
+          300,
+          room.settings.micDurationSec,
+        );
+      }
       voiceController.rescheduleActiveMicsOnDurationChange(room);
       room.systemAnnouncements.push(
-        `Quản trò đã chỉnh thời gian giữ mic tối đa thành ${room.settings.micDurationSec} giây.`,
+        room.settings.micUnlimited
+          ? 'Quản trò đã bật chế độ Mic vĩnh viễn (không giới hạn thời gian).'
+          : `Quản trò đã chỉnh thời gian giữ mic tối đa thành ${room.settings.micDurationSec} giây.`,
       );
     }
 
@@ -346,6 +423,22 @@ export class RoomManager {
         room.settings.dayVotingDurationSec,
       );
     }
+    if (patch.nightStageDurationSec !== undefined) {
+      room.settings.nightStageDurationSec = clampNumber(
+        patch.nightStageDurationSec,
+        10,
+        120,
+        room.settings.nightStageDurationSec,
+      );
+    }
+    if (patch.witchStageDurationSec !== undefined) {
+      room.settings.witchStageDurationSec = clampNumber(
+        patch.witchStageDurationSec,
+        10,
+        90,
+        room.settings.witchStageDurationSec,
+      );
+    }
     if (patch.postGameDurationSec !== undefined) {
       room.settings.postGameDurationSec = clampNumber(
         patch.postGameDurationSec,
@@ -358,24 +451,47 @@ export class RoomManager {
       room.settings.allowModNightVoice = Boolean(patch.allowModNightVoice);
       voiceController.enforcePhaseVoiceRules(room);
     }
+    if (patch.revealRolesToDead !== undefined) {
+      room.settings.revealRolesToDead = Boolean(patch.revealRolesToDead);
+    }
 
-    // Các cấu hình bộ bài chỉ được chỉnh khi còn ở LOBBY
-    if (room.phase === 'LOBBY') {
-      const merged: Partial<RoomSettings> = {
-        ...room.settings,
-        ...patch,
-      };
-      const validation = validateAndNormalizeRoomSettings(merged);
-      if (!validation.ok || !validation.normalizedSettings) {
-        return { ok: false, error: validation.error ?? 'Cấu hình cập nhật không hợp lệ.' };
+    // Cho phép chỉnh bộ Role / Luật biến thể ở LOBBY và sau khi kết thúc trận (GAME_OVER)
+    if (room.phase === 'LOBBY' || room.phase === 'GAME_OVER') {
+      const hasDeckOrRuleChanges =
+        patch.roleCounts !== undefined ||
+        patch.maxPlayers !== undefined ||
+        patch.hostMode !== undefined ||
+        patch.roleRules !== undefined ||
+        patch.roomName !== undefined;
+
+      if (hasDeckOrRuleChanges) {
+        const merged: Partial<RoomSettings> = {
+          ...room.settings,
+          ...patch,
+        };
+        const validation = validateAndNormalizeRoomSettings(merged);
+        if (!validation.ok || !validation.normalizedSettings) {
+          return { ok: false, error: validation.error ?? 'Cấu hình cập nhật không hợp lệ.' };
+        }
+
+        const currentSeats = getPlayingSeatCount(room);
+        if (validation.normalizedSettings.maxPlayers < currentSeats) {
+          return {
+            ok: false,
+            error: `Số người chơi (${validation.normalizedSettings.maxPlayers}) không thể nhỏ hơn số người hiện có trong phòng (${currentSeats}).`,
+          };
+        }
+
+        room.settings = validation.normalizedSettings;
+
+        if (room.phase === 'LOBBY') {
+          const wantSpectator = room.settings.hostMode === 'MANUAL_MODERATOR';
+          actor.isSpectatorModerator = wantSpectator;
+          actor.isAlive = !wantSpectator;
+          actor.seatNumber = wantSpectator ? 0 : Math.max(1, actor.seatNumber || 1);
+        }
+        room.systemAnnouncements.push('🃏 Quản trò đã cập nhật bộ Role / cài đặt phòng.');
       }
-      room.settings = validation.normalizedSettings;
-
-      // Đồng bộ trạng thái Spectator Moderator nếu hostMode đổi ở Lobby
-      const wantSpectator = room.settings.hostMode === 'MANUAL_MODERATOR';
-      actor.isSpectatorModerator = wantSpectator;
-      actor.isAlive = !wantSpectator;
-      actor.seatNumber = wantSpectator ? 0 : Math.max(1, actor.seatNumber || 1);
     }
 
     this.broadcastRoomState(room);
@@ -410,6 +526,7 @@ export class RoomManager {
     room.wolfDoubleKillTonight = false;
     room.villagerSkillsDisabled = false;
     room.pendingHunterUserId = null;
+    room.skipSpeakingAgreedUserIds.clear();
     room.silverPowderTonight = false;
     room.lynchCancelledToday = false;
     room.lynchProtectedUserId = null;
@@ -419,8 +536,14 @@ export class RoomManager {
     room.gameOverSummary = null;
     room.systemAnnouncements = ['Phòng đã sẵn sàng cho ván đấu mới.'];
 
+    const wantModSpectator = room.settings.hostMode === 'MANUAL_MODERATOR';
     let seatCounter = 1;
     for (const player of room.players.values()) {
+      if (player.isHost) {
+        player.isSpectatorModerator = wantModSpectator;
+      } else {
+        player.isSpectatorModerator = false;
+      }
       player.isAlive = !player.isSpectatorModerator;
       player.seatNumber = player.isSpectatorModerator ? 0 : seatCounter++;
       player.roleId = null;

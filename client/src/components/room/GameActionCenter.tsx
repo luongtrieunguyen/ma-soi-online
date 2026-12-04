@@ -34,8 +34,10 @@ interface GameActionCenterProps {
   }) => void;
   onDayAction: (targetUserId?: string) => void;
   onVote: (targetUserId: string | null) => void;
+  onToggleSkipSpeaking: () => void;
   onModAdvancePhase: (targetPhase?: GamePhase) => void;
   onPlayAgain: () => void;
+  onOpenEditRoles: () => void;
   onLeaveRoom: () => void;
 }
 
@@ -44,8 +46,10 @@ export function GameActionCenter({
   onNightAction,
   onDayAction,
   onVote,
+  onToggleSkipSpeaking,
   onModAdvancePhase,
   onPlayAgain,
+  onOpenEditRoles,
   onLeaveRoom,
 }: GameActionCenterProps) {
   const [hideRole, setHideRole] = useState(false);
@@ -432,6 +436,39 @@ export function GameActionCenter({
         </div>
       )}
 
+      {/* Nút Tiến hành bỏ phiếu sớm trong lúc thảo luận sáng */}
+      {roomState.phase === 'DAY_SPEAKING' && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-400/25 bg-amber-950/15 px-4 py-3">
+          <div className="text-xs text-slate-300">
+            <span className="font-semibold text-amber-200">
+              Muốn bỏ qua phần thảo luận để bỏ phiếu ngay?
+            </span>{' '}
+            <span>
+              ({roomState.skipSpeakingAgreedUserIds.length}/{roomState.skipSpeakingRequiredCount} người sống đồng ý, không tính AFK)
+            </span>
+          </div>
+
+          {roomState.myIsAlive && !roomState.myIsModerator && (
+            <button
+              type="button"
+              onClick={onToggleSkipSpeaking}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition ${
+                roomState.skipSpeakingAgreedUserIds.includes(roomState.myUserId)
+                  ? 'border border-emerald-400 bg-emerald-500/25 text-emerald-200'
+                  : 'bg-amber-500 text-slate-950 hover:bg-amber-400'
+              }`}
+            >
+              <Vote className="h-3.5 w-3.5" />
+              <span>
+                {roomState.skipSpeakingAgreedUserIds.includes(roomState.myUserId)
+                  ? 'Đã đồng ý bỏ phiếu (Bấm để hủy)'
+                  : 'Tiến hành bỏ phiếu'}
+              </span>
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Bảng Bỏ phiếu ban ngày */}
       {roomState.phase === 'DAY_VOTING' && roomState.myIsAlive && !roomState.myIsModerator && (
         <div className="rounded-2xl border border-amber-400/35 bg-amber-950/20 p-5 space-y-3">
@@ -550,14 +587,24 @@ export function GameActionCenter({
 
             <div className="flex flex-wrap gap-2">
               {isHost && (
-                <button
-                  type="button"
-                  onClick={onPlayAgain}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-400"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  <span>Chơi lại</span>
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={onOpenEditRoles}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-500/15 px-4 py-2 text-xs font-bold text-amber-200 hover:bg-amber-500/25"
+                  >
+                    <Sliders className="h-3.5 w-3.5" />
+                    <span>Tùy chỉnh Role</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onPlayAgain}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-400"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    <span>Chơi lại</span>
+                  </button>
+                </>
               )}
               <button
                 type="button"

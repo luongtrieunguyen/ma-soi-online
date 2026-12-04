@@ -161,13 +161,23 @@ export function App() {
           });
         }}
         onLeaveRoom={handleLeaveRoom}
-        onUpdateMicDuration={(seconds) => {
+        onKickPlayer={(targetUserId) => {
+          setRoomError(null);
+          socket.emit(
+            'room:kick',
+            { roomId: roomState.roomId, targetUserId },
+            (res) => {
+              if (!res.ok) setRoomError(res.error ?? 'Không thể kick người chơi.');
+            },
+          );
+        }}
+        onUpdateSettings={(patch) => {
           setRoomError(null);
           socket.emit(
             'room:update_settings',
-            { roomId: roomState.roomId, patch: { micDurationSec: seconds } },
+            { roomId: roomState.roomId, patch },
             (res) => {
-              if (!res.ok) setRoomError(res.error ?? 'Không thể cập nhật thời gian mic.');
+              if (!res.ok) setRoomError(res.error ?? 'Không thể cập nhật cài đặt.');
             },
           );
         }}
@@ -207,6 +217,16 @@ export function App() {
             { roomId: roomState.roomId, targetUserId },
             (res) => {
               if (!res.ok) setRoomError(res.error ?? 'Không thể bỏ phiếu.');
+            },
+          );
+        }}
+        onToggleSkipSpeaking={() => {
+          setRoomError(null);
+          socket.emit(
+            'game:agree_skip_speaking',
+            { roomId: roomState.roomId },
+            (res) => {
+              if (!res.ok) setRoomError(res.error ?? 'Không thể xác nhận bỏ phiếu sớm.');
             },
           );
         }}

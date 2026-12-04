@@ -89,6 +89,7 @@ export interface InternalRoomState {
   wolfDoubleKillTonight: boolean;
   villagerSkillsDisabled: boolean;
   pendingHunterUserId: string | null;
+  skipSpeakingAgreedUserIds: Set<string>;
 
   // Wave 2 match-level flags
   silverPowderTonight: boolean; // Thợ Rèn bảo vệ cả làng đêm tới

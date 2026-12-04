@@ -8,7 +8,7 @@ interface RoomHeaderProps {
   onStartGame: () => void;
   onLeaveRoom: () => void;
   onOpenRoleModal: () => void;
-  onUpdateMicDuration: (seconds: number) => void;
+  onOpenSettingsModal: (tab: 'timers' | 'roles') => void;
 }
 
 export function RoomHeader({
@@ -16,16 +16,9 @@ export function RoomHeader({
   onStartGame,
   onLeaveRoom,
   onOpenRoleModal,
-  onUpdateMicDuration,
+  onOpenSettingsModal,
 }: RoomHeaderProps) {
   const [nowMs, setNowMs] = useState(() => Date.now());
-  const [micDraft, setMicDraft] = useState(roomState.settings.micDurationSec);
-  const [prevSettingMic, setPrevSettingMic] = useState(roomState.settings.micDurationSec);
-
-  if (roomState.settings.micDurationSec !== prevSettingMic) {
-    setPrevSettingMic(roomState.settings.micDurationSec);
-    setMicDraft(roomState.settings.micDurationSec);
-  }
 
   useEffect(() => {
     if (!roomState.phaseEndsAt) return;
@@ -47,6 +40,7 @@ export function RoomHeader({
     playingCount === roomState.settings.maxPlayers;
 
   const isNight = isNightPhaseClient(roomState.phase);
+  const canEditRoles = roomState.phase === 'LOBBY' || roomState.phase === 'GAME_OVER';
 
   return (
     <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-slate-900/85 px-4 py-3.5 backdrop-blur-xl">
@@ -77,6 +71,10 @@ export function RoomHeader({
                 {remainingSec}s
               </span>
             )}
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] text-emerald-300">
+              <Mic className="h-3 w-3" />
+              {roomState.settings.micUnlimited ? 'Mic: ∞' : `Mic: ${roomState.settings.micDurationSec}s`}
+            </span>
             {roomState.isWaitingManualAdvance && (
               <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] text-amber-300">
                 <Sliders className="h-3 w-3" />
@@ -89,25 +87,14 @@ export function RoomHeader({
 
       <div className="flex flex-wrap items-center gap-2">
         {isHost && (
-          <div className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-slate-950/60 px-2.5 py-1.5 text-xs">
-            <Mic className="h-3.5 w-3.5 text-emerald-400" />
-            <span className="text-slate-400">Mic (s):</span>
-            <input
-              type="number"
-              min={5}
-              max={300}
-              value={micDraft}
-              onChange={(e) => setMicDraft(Number(e.target.value) || 5)}
-              className="w-12 rounded-md border border-white/10 bg-slate-900 px-1.5 py-0.5 text-center text-xs text-white"
-            />
-            <button
-              type="button"
-              onClick={() => onUpdateMicDuration(micDraft)}
-              className="rounded-lg bg-indigo-500/20 px-2 py-0.5 text-[11px] font-semibold text-indigo-200 hover:bg-indigo-500/35"
-            >
-              Áp dụng
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => onOpenSettingsModal('timers')}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/35 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-200 hover:bg-amber-500/20"
+          >
+            <Sliders className="h-3.5 w-3.5" />
+            <span>{canEditRoles ? 'Chỉnh Role & Giờ' : 'Chỉnh Thời Gian'}</span>
+          </button>
         )}
 
         {isHost && roomState.phase === 'LOBBY' && (
