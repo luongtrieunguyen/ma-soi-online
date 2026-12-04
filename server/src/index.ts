@@ -11,6 +11,7 @@ import { roomManager } from './rooms/roomManager';
 import { authRouter } from './routes/authRoutes';
 import { roleRouter } from './routes/roleRoutes';
 import { userRouter } from './routes/userRoutes';
+import { voiceRouter } from './routes/voiceRoutes';
 import { registerSocketHandlers, type AppSocketData } from './socket/registerSocketHandlers';
 
 const app = express();
@@ -42,6 +43,7 @@ app.get('/api/rooms', (_req, res) => {
 app.use('/api/auth', authRouter);
 app.use('/api/users', userRouter);
 app.use('/api/roles', roleRouter);
+app.use('/api/voice', voiceRouter);
 
 // Serve built React frontend in production (Render / unified single-origin deploy)
 const clientDistPath = path.resolve(import.meta.dirname, '../../client/dist');

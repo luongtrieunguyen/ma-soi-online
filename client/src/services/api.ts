@@ -72,3 +72,12 @@ export async function updateUserProfile(
 export async function fetchLeaderboard(): Promise<UserProfile[]> {
   return requestJson<UserProfile[]>('/api/users/leaderboard');
 }
+
+export interface IceServersResponse {
+  iceServers: RTCIceServer[];
+  hasTurn: boolean;
+}
+
+export async function fetchIceServers(): Promise<IceServersResponse> {
+  return requestJson<IceServersResponse>('/api/voice/ice-servers');
+}

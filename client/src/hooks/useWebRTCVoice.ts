@@ -5,6 +5,7 @@ import type {
   SanitizedRoomState,
   ServerToClientEvents,
 } from '@shared/index';
+import { fetchIceServers } from '../services/api';
 
 export type TypedAppSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 
@@ -12,12 +13,14 @@ interface PeerEntry {
   pc: RTCPeerConnection;
   makingOffer: boolean;
   ignoreOffer: boolean;
+  pendingCandidates: RTCIceCandidateInit[];
   audioEl: HTMLAudioElement;
 }
 
-const DEFAULT_ICE_SERVERS: RTCIceServer[] = [
+const FALLBACK_ICE_SERVERS: RTCIceServer[] = [
   { urls: 'stun:stun.l.google.com:19302' },
   { urls: 'stun:stun1.l.google.com:19302' },
+  { urls: 'stun:stun.cloudflare.com:3478' },
   ...(import.meta.env.VITE_TURN_URL
     ? [
         {
@@ -41,16 +44,55 @@ export function useWebRTCVoice(params: {
   const [voiceError, setVoiceError] = useState<string | null>(null);
   const [isDeafened, setIsDeafened] = useState(false);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [iceServers, setIceServers] = useState<RTCIceServer[]>(FALLBACK_ICE_SERVERS);
+  const [hasTurn, setHasTurn] = useState<boolean>(Boolean(import.meta.env.VITE_TURN_URL));
+  const [iceLoaded, setIceLoaded] = useState<boolean>(false);
+  const [hasFailedPeer, setHasFailedPeer] = useState<boolean>(false);
 
   const localStreamRef = useRef<MediaStream | null>(null);
   const peersRef = useRef<Map<string, PeerEntry>>(new Map());
   const roomIdRef = useRef<string | null>(null);
   const myUserIdRef = useRef<string | null>(null);
+  const isDeafenedRef = useRef<boolean>(false);
+  const iceServersRef = useRef<RTCIceServer[]>(FALLBACK_ICE_SERVERS);
 
   useEffect(() => {
     roomIdRef.current = roomState?.roomId ?? null;
     myUserIdRef.current = roomState?.myUserId ?? null;
   }, [roomState?.roomId, roomState?.myUserId]);
+
+  useEffect(() => {
+    isDeafenedRef.current = isDeafened;
+    for (const entry of peersRef.current.values()) {
+      entry.audioEl.muted = isDeafened;
+    }
+  }, [isDeafened]);
+
+  useEffect(() => {
+    iceServersRef.current = iceServers;
+  }, [iceServers]);
+
+  // Tải danh sách STUN/TURN từ Server trước khi mở kết nối Peer
+  useEffect(() => {
+    let active = true;
+    fetchIceServers()
+      .then((res) => {
+        if (!active) return;
+        if (res.iceServers.length > 0) {
+          setIceServers(res.iceServers);
+        }
+        setHasTurn(res.hasTurn);
+      })
+      .catch(() => {
+        // Giữ fallback STUN nếu API lỗi
+      })
+      .finally(() => {
+        if (active) setIceLoaded(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const myPlayer = roomState?.players.find((p) => p.userId === roomState.myUserId) ?? null;
   const isMicOn = Boolean(myPlayer?.isMicOn);
@@ -66,10 +108,20 @@ export function useWebRTCVoice(params: {
     }
   }, []);
 
+  const resumeRemotePlayback = useCallback(() => {
+    for (const entry of peersRef.current.values()) {
+      if (entry.audioEl.srcObject) {
+        void entry.audioEl.play().catch(() => {
+          // Chờ tương tác người dùng kế tiếp
+        });
+      }
+    }
+  }, []);
+
   const ensureLocalStream = useCallback(async (): Promise<MediaStream | null> => {
     if (localStreamRef.current) return localStreamRef.current;
     if (!navigator.mediaDevices?.getUserMedia) {
-      setVoiceError('Trình duyệt không hỗ trợ truy cập micro.');
+      setVoiceError('Trình duyệt không hỗ trợ micro (yêu cầu kết nối HTTPS).');
       return null;
     }
     try {
@@ -81,25 +133,33 @@ export function useWebRTCVoice(params: {
         },
         video: false,
       });
-      // Mặc định khóa track cho tới khi Server xác nhận bật mic
       for (const track of stream.getAudioTracks()) {
         track.enabled = false;
       }
       localStreamRef.current = stream;
       setVoiceError(null);
 
-      // Gắn audio track vào các peer connection đã tạo trước đó
-      for (const entry of peersRef.current.values()) {
-        const senders = entry.pc.getSenders();
-        for (const track of stream.getAudioTracks()) {
-          if (!senders.some((s) => s.track?.id === track.id)) {
-            entry.pc.addTrack(track, stream);
+      // Gắn track vào audio sender sẵn có qua replaceTrack để tránh tạo trùng m-line
+      const audioTrack = stream.getAudioTracks()[0];
+      if (audioTrack) {
+        for (const entry of peersRef.current.values()) {
+          const transceivers = entry.pc.getTransceivers();
+          const audioTransceiver = transceivers.find(
+            (t) =>
+              t.receiver.track?.kind === 'audio' ||
+              t.sender.track?.kind === 'audio',
+          );
+          if (audioTransceiver) {
+            audioTransceiver.direction = 'sendrecv';
+            await audioTransceiver.sender.replaceTrack(audioTrack);
+          } else {
+            entry.pc.addTrack(audioTrack, stream);
           }
         }
       }
       return stream;
     } catch {
-      setVoiceError('Không thể bật micro. Vui lòng cấp quyền micro trên trình duyệt.');
+      setVoiceError('Không thể bật micro. Kiểm tra quyền micro hoặc đảm bảo đang mở bằng HTTPS.');
       return null;
     }
   }, []);
@@ -113,17 +173,35 @@ export function useWebRTCVoice(params: {
     peersRef.current.delete(peerUserId);
   }, []);
 
+  const refreshPeerFailureState = useCallback(() => {
+    let anyFailed = false;
+    for (const entry of peersRef.current.values()) {
+      if (
+        entry.pc.connectionState === 'failed' ||
+        entry.pc.iceConnectionState === 'failed'
+      ) {
+        anyFailed = true;
+        break;
+      }
+    }
+    setHasFailedPeer(anyFailed);
+  }, []);
+
   const createPeerEntry = useCallback(
     (peerUserId: string): PeerEntry => {
-      const pc = new RTCPeerConnection({ iceServers: DEFAULT_ICE_SERVERS });
+      const pc = new RTCPeerConnection({ iceServers: iceServersRef.current });
       const audioEl = document.createElement('audio');
       audioEl.autoplay = true;
-      audioEl.muted = isDeafened;
+      audioEl.muted = isDeafenedRef.current;
+      audioEl.setAttribute('playsinline', 'true');
+      audioEl.style.display = 'none';
+      document.body.appendChild(audioEl);
 
       const entry: PeerEntry = {
         pc,
         makingOffer: false,
         ignoreOffer: false,
+        pendingCandidates: [],
         audioEl,
       };
 
@@ -166,12 +244,23 @@ export function useWebRTCVoice(params: {
         });
       };
 
+      pc.oniceconnectionstatechange = () => {
+        if (pc.iceConnectionState === 'failed') {
+          pc.restartIce();
+        }
+        refreshPeerFailureState();
+      };
+
+      pc.onconnectionstatechange = () => {
+        refreshPeerFailureState();
+      };
+
       pc.ontrack = (event) => {
-        const [remoteStream] = event.streams;
-        if (remoteStream && entry.audioEl.srcObject !== remoteStream) {
+        const remoteStream = event.streams[0] ?? new MediaStream([event.track]);
+        if (entry.audioEl.srcObject !== remoteStream) {
           entry.audioEl.srcObject = remoteStream;
           void entry.audioEl.play().catch(() => {
-            // Autoplay có thể bị chặn cho tới khi người dùng tương tác
+            // Sẽ phát lại khi người dùng bấm mic/loa
           });
         }
       };
@@ -179,12 +268,12 @@ export function useWebRTCVoice(params: {
       peersRef.current.set(peerUserId, entry);
       return entry;
     },
-    [isDeafened, socket],
+    [refreshPeerFailureState, socket],
   );
 
-  // Đồng bộ danh sách peer WebRTC với danh sách người chơi đang kết nối trong phòng
+  // Đồng bộ danh sách peer WebRTC sau khi tải xong danh sách ICE servers
   useEffect(() => {
-    if (!roomState || !socket) return;
+    if (!roomState || !socket || !iceLoaded) return;
 
     const activePeerIds = new Set(
       roomState.players
@@ -201,17 +290,30 @@ export function useWebRTCVoice(params: {
     for (const peerId of activePeerIds) {
       if (!peersRef.current.has(peerId)) {
         const entry = createPeerEntry(peerId);
-        // Chỉ bên có userId nhỏ hơn chủ động khởi tạo offer ban đầu
-        if (roomState.myUserId < peerId) {
+        // Nếu chưa có local stream, chủ động mở 1 transceiver nhận/gửi ở phía initiator
+        if (!localStreamRef.current && roomState.myUserId < peerId) {
           entry.pc.addTransceiver('audio', { direction: 'sendrecv' });
         }
       }
     }
-  }, [createPeerEntry, destroyPeer, roomState, socket]);
+  }, [createPeerEntry, destroyPeer, iceLoaded, roomState, socket]);
 
   // Lắng nghe signaling & lệnh ép tắt mic từ Server
   useEffect(() => {
     if (!socket) return;
+
+    const flushCandidates = async (entry: PeerEntry) => {
+      while (entry.pendingCandidates.length > 0) {
+        const candidate = entry.pendingCandidates.shift()!;
+        try {
+          await entry.pc.addIceCandidate(candidate);
+        } catch (err) {
+          if (!entry.ignoreOffer) {
+            console.warn('[WebRTC] addIceCandidate queued error:', err);
+          }
+        }
+      }
+    };
 
     const onSignal = async (payload: {
       fromUserId: string;
@@ -235,6 +337,8 @@ export function useWebRTCVoice(params: {
           if (entry.ignoreOffer) return;
 
           await pc.setRemoteDescription(desc);
+          await flushCandidates(entry);
+
           if (desc.type === 'offer') {
             await pc.setLocalDescription();
             const roomId = roomIdRef.current;
@@ -248,10 +352,15 @@ export function useWebRTCVoice(params: {
             }
           }
         } else if (payload.signalType === 'ice') {
-          try {
-            await pc.addIceCandidate(payload.data as RTCIceCandidateInit);
-          } catch (err) {
-            if (!entry.ignoreOffer) throw err;
+          const candidate = payload.data as RTCIceCandidateInit;
+          if (!pc.remoteDescription) {
+            entry.pendingCandidates.push(candidate);
+          } else {
+            try {
+              await pc.addIceCandidate(candidate);
+            } catch (err) {
+              if (!entry.ignoreOffer) throw err;
+            }
           }
         }
       } catch (err) {
@@ -298,13 +407,6 @@ export function useWebRTCVoice(params: {
     return () => window.clearInterval(timer);
   }, [isMicOn, micEndsAt, setLocalTrackEnabled]);
 
-  // Cập nhật tắt/mở loa cho toàn bộ peer audio elements
-  useEffect(() => {
-    for (const entry of peersRef.current.values()) {
-      entry.audioEl.muted = isDeafened;
-    }
-  }, [isDeafened]);
-
   // Cleanup khi unmount
   useEffect(() => {
     const peersMap = peersRef.current;
@@ -324,6 +426,7 @@ export function useWebRTCVoice(params: {
   const toggleMic = useCallback(async () => {
     if (!socket || !roomState) return;
     setVoiceError(null);
+    resumeRemotePlayback();
 
     if (isMicOn) {
       setLocalTrackEnabled(false);
@@ -342,13 +445,16 @@ export function useWebRTCVoice(params: {
         setLocalTrackEnabled(true);
       }
     });
-  }, [ensureLocalStream, isMicOn, roomState, setLocalTrackEnabled, socket]);
+  }, [ensureLocalStream, isMicOn, resumeRemotePlayback, roomState, setLocalTrackEnabled, socket]);
 
   return {
     isMicOn,
     micRemainingSec,
     isDeafened,
     setIsDeafened,
+    hasTurn,
+    hasFailedPeer,
+    resumeRemotePlayback,
     voiceError,
     clearVoiceError: () => setVoiceError(null),
     toggleMic,

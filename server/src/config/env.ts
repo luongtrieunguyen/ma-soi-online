@@ -24,6 +24,14 @@ export const env = {
   clientOrigin: resolveClientOrigins(),
   supabaseUrl: process.env.SUPABASE_URL?.trim() ?? '',
   supabaseServiceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ?? '',
+  turnUrls: (process.env.TURN_URL ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean),
+  turnUsername: process.env.TURN_USERNAME?.trim() ?? '',
+  turnCredential: process.env.TURN_CREDENTIAL?.trim() ?? '',
+  meteredAppName: process.env.METERED_APP_NAME?.trim() ?? '',
+  meteredApiKey: process.env.METERED_API_KEY?.trim() ?? '',
   get isSupabaseConfigured(): boolean {
     return (
       this.supabaseUrl.length > 0 &&

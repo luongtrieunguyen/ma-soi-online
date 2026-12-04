@@ -17,6 +17,8 @@ interface CommunicationPanelProps {
   isMicOn: boolean;
   micRemainingSec: number;
   isDeafened: boolean;
+  hasTurn: boolean;
+  hasFailedPeer: boolean;
   onToggleDeafen: () => void;
   onToggleMic: () => void;
   voiceError: string | null;
@@ -38,6 +40,8 @@ export function CommunicationPanel({
   isMicOn,
   micRemainingSec,
   isDeafened,
+  hasTurn,
+  hasFailedPeer,
   onToggleDeafen,
   onToggleMic,
   voiceError,
@@ -142,6 +146,20 @@ export function CommunicationPanel({
         {voiceError && (
           <p className="text-[11px] font-medium text-amber-300">{voiceError}</p>
         )}
+
+        <div className="flex items-center justify-between text-[10px] text-slate-400">
+          <span>
+            Relay Voice:{' '}
+            {hasTurn ? (
+              <strong className="text-emerald-300">STUN + TURN (Ổn định từ xa)</strong>
+            ) : (
+              <strong className="text-amber-300">Chỉ STUN (cần TURN cho 4G/khác mạng)</strong>
+            )}
+          </span>
+          {hasFailedPeer && (
+            <span className="font-semibold text-rose-300">P2P lỗi NAT</span>
+          )}
+        </div>
       </div>
 
       {/* Tabs Kênh Chat */}

@@ -98,7 +98,12 @@ export function RoomPage({
               isMicOn={voice.isMicOn}
               micRemainingSec={voice.micRemainingSec}
               isDeafened={voice.isDeafened}
-              onToggleDeafen={() => voice.setIsDeafened((v) => !v)}
+              hasTurn={voice.hasTurn}
+              hasFailedPeer={voice.hasFailedPeer}
+              onToggleDeafen={() => {
+                voice.resumeRemotePlayback();
+                voice.setIsDeafened((v) => !v);
+              }}
               onToggleMic={() => void voice.toggleMic()}
               voiceError={voice.voiceError}
             />
