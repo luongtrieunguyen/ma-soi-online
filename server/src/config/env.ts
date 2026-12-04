@@ -1,0 +1,34 @@
+import dotenv from 'dotenv';
+import path from 'node:path';
+
+dotenv.config({ path: path.resolve(import.meta.dirname, '../../.env') });
+
+function resolveClientOrigins(): string | string[] {
+  const raw = process.env.CLIENT_ORIGIN?.trim();
+  if (raw) {
+    const list = raw
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    return list.length === 1 ? list[0]! : list;
+  }
+  const renderUrl = process.env.RENDER_EXTERNAL_URL?.trim();
+  if (renderUrl) {
+    return renderUrl;
+  }
+  return 'http://localhost:5173';
+}
+
+export const env = {
+  port: Number(process.env.PORT ?? 3001),
+  clientOrigin: resolveClientOrigins(),
+  supabaseUrl: process.env.SUPABASE_URL?.trim() ?? '',
+  supabaseServiceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ?? '',
+  get isSupabaseConfigured(): boolean {
+    return (
+      this.supabaseUrl.length > 0 &&
+      this.supabaseServiceRoleKey.length > 0 &&
+      !this.supabaseUrl.includes('your-project-ref')
+    );
+  },
+};

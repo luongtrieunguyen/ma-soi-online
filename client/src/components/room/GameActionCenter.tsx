@@ -1,0 +1,502 @@
+import { useState } from 'react';
+import {
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  FlaskConical,
+  LogOut,
+  RotateCcw,
+  ShieldAlert,
+  Sliders,
+  Sparkles,
+  Trophy,
+  Vote,
+} from 'lucide-react';
+import {
+  ROLE_MAP,
+  type GamePhase,
+  type SanitizedRoomState,
+} from '@shared/index';
+import { RoleAvatar } from '../RoleAvatar';
+import { getFactionWinLabel, getRoleName, isNightPhaseClient } from '../../utils/roleHelpers';
+
+interface GameActionCenterProps {
+  roomState: SanitizedRoomState;
+  onNightAction: (payload: {
+    targetUserIds: string[];
+    witchAction?: 'heal' | 'poison' | 'both' | 'none';
+    healVictim?: boolean;
+    poisonTargetId?: string | null;
+    chosenFaction?: 'VILLAGER' | 'WEREWOLF';
+  }) => void;
+  onVote: (targetUserId: string | null) => void;
+  onModAdvancePhase: (targetPhase?: GamePhase) => void;
+  onPlayAgain: () => void;
+  onLeaveRoom: () => void;
+}
+
+export function GameActionCenter({
+  roomState,
+  onNightAction,
+  onVote,
+  onModAdvancePhase,
+  onPlayAgain,
+  onLeaveRoom,
+}: GameActionCenterProps) {
+  const [hideRole, setHideRole] = useState(false);
+  const [selectedTargets, setSelectedTargets] = useState<string[]>([]);
+  const [witchHeal, setWitchHeal] = useState(false);
+  const [witchPoisonTarget, setWitchPoisonTarget] = useState<string | null>(null);
+  const [prevPhaseKey, setPrevPhaseKey] = useState(`${roomState.phase}-${roomState.dayNumber}`);
+
+  const currentPhaseKey = `${roomState.phase}-${roomState.dayNumber}`;
+  if (currentPhaseKey !== prevPhaseKey) {
+    setPrevPhaseKey(currentPhaseKey);
+    setSelectedTargets([]);
+    setWitchHeal(false);
+    setWitchPoisonTarget(null);
+  }
+
+  const myPlayer = roomState.players.find((p) => p.userId === roomState.myUserId);
+  const isHost = Boolean(myPlayer?.isHost);
+  const myRoleDef = roomState.myRoleId ? ROLE_MAP[roomState.myRoleId] : undefined;
+  const prompt = roomState.nightPrompt;
+
+  const toggleTargetSelection = (userId: string, maxSelect: number) => {
+    setSelectedTargets((prev) => {
+      if (prev.includes(userId)) {
+        return prev.filter((id) => id !== userId);
+      }
+      if (maxSelect === 1) return [userId];
+      if (prev.length >= maxSelect) return [...prev.slice(1), userId];
+      return [...prev, userId];
+    });
+  };
+
+  const getPlayerName = (userId: string | null | undefined) =>
+    roomState.players.find((p) => p.userId === userId)?.displayName ?? 'Không rõ';
+
+  return (
+    <div className="space-y-4">
+      {/* Thẻ vai trò cá nhân */}
+      {myRoleDef && !roomState.myIsModerator && (
+        <div className="rounded-2xl border border-indigo-400/25 bg-slate-900/80 p-4">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              {hideRole ? (
+                <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-white/10 bg-slate-950 text-slate-500">
+                  ?
+                </div>
+              ) : (
+                <RoleAvatar roleId={myRoleDef.id} size="md" />
+              )}
+              <div>
+                <div className="text-[11px] uppercase tracking-wider text-slate-400">
+                  Vai trò của bạn
+                </div>
+                <div className="text-base font-bold text-white">
+                  {hideRole ? '••••••••' : myRoleDef.name}
+                </div>
+                {!hideRole && (
+                  <p className="text-xs text-slate-300">{myRoleDef.shortDesc}</p>
+                )}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setHideRole((v) => !v)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-slate-300 hover:bg-white/10"
+            >
+              {hideRole ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+              <span>{hideRole ? 'Hiện bài' : 'Ẩn bài'}</span>
+            </button>
+          </div>
+
+          {!hideRole && roomState.seerHistory.length > 0 && (
+            <div className="mt-3 border-t border-white/10 pt-2.5 text-xs">
+              <div className="mb-1 font-semibold text-sky-300">Lịch sử Tiên Tri soi bài:</div>
+              <div className="flex flex-wrap gap-2">
+                {roomState.seerHistory.map((item, idx) => (
+                  <span
+                    key={`${item.night}-${item.targetUserId}-${idx}`}
+                    className="rounded-lg bg-sky-500/15 px-2.5 py-1 text-sky-200"
+                  >
+                    Đêm {item.night}: {getPlayerName(item.targetUserId)} →{' '}
+                    <strong>{item.resultLabel}</strong>
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Bảng thông báo Quản trò */}
+      <div className="rounded-2xl border border-white/10 bg-slate-900/70 p-4">
+        <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-amber-300">
+          <Sparkles className="h-3.5 w-3.5" />
+          <span>Diễn biến ván đấu</span>
+        </div>
+        <div className="max-h-32 space-y-1 overflow-y-auto pr-1 text-xs text-slate-200">
+          {roomState.systemAnnouncements.map((msg, index) => (
+            <div key={index} className="leading-relaxed">
+              {msg}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Bảng thao tác ban đêm / Thợ Săn trên máy người chơi */}
+      {prompt && (
+        <div className="rounded-2xl border border-indigo-400/40 bg-indigo-950/40 p-5 space-y-4">
+          <div>
+            <h3 className="text-base font-bold text-white">{prompt.title}</h3>
+            <p className="mt-1 text-xs text-indigo-200">{prompt.instruction}</p>
+          </div>
+
+          {prompt.alreadySubmitted ? (
+            <div className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs font-semibold text-emerald-300">
+              <CheckCircle2 className="h-4 w-4" />
+              <span>Bạn đã xác nhận thao tác trong pha này. Hãy chờ người khác hoàn tất.</span>
+            </div>
+          ) : prompt.actionType === 'choose_faction' ? (
+            <div className="grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() =>
+                  onNightAction({ targetUserIds: [], chosenFaction: 'VILLAGER' })
+                }
+                className="rounded-xl border border-sky-400/40 bg-sky-500/15 p-3 text-xs font-bold text-sky-200 hover:bg-sky-500/25"
+              >
+                Theo Phe Dân Làng
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  onNightAction({ targetUserIds: [], chosenFaction: 'WEREWOLF' })
+                }
+                className="rounded-xl border border-red-400/40 bg-red-500/15 p-3 text-xs font-bold text-red-200 hover:bg-red-500/25"
+              >
+                Theo Phe Ma Sói
+              </button>
+            </div>
+          ) : prompt.actionType === 'witch_decision' ? (
+            <div className="space-y-4">
+              <div className="rounded-xl border border-white/10 bg-slate-950/60 p-3 text-xs">
+                <div className="flex items-center gap-2 text-slate-300">
+                  <FlaskConical className="h-4 w-4 text-purple-400" />
+                  <span>
+                    {prompt.bittenVictimId ? (
+                      <>
+                        Nạn nhân bị Sói cắn đêm nay:{' '}
+                        <strong className="text-rose-300">
+                          {getPlayerName(prompt.bittenVictimId)}
+                        </strong>
+                      </>
+                    ) : (
+                      'Không rõ hoặc không có nạn nhân bị cắn.'
+                    )}
+                  </span>
+                </div>
+                {prompt.canUseHeal && (
+                  <label className="mt-2.5 flex cursor-pointer items-center gap-2 font-semibold text-emerald-300">
+                    <input
+                      type="checkbox"
+                      checked={witchHeal}
+                      onChange={(e) => setWitchHeal(e.target.checked)}
+                      className="h-4 w-4 accent-emerald-500"
+                    />
+                    <span>Dùng Bình Cứu cho {getPlayerName(prompt.bittenVictimId)}</span>
+                  </label>
+                )}
+              </div>
+
+              {prompt.canUsePoison && (
+                <div>
+                  <div className="mb-2 text-xs font-semibold text-purple-300">
+                    Dùng Bình Độc tiêu diệt 1 người (tùy chọn):
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                    {prompt.validTargetIds.map((uid) => (
+                      <button
+                        key={uid}
+                        type="button"
+                        onClick={() =>
+                          setWitchPoisonTarget((prev) => (prev === uid ? null : uid))
+                        }
+                        className={`rounded-xl border px-3 py-2 text-xs font-medium transition ${
+                          witchPoisonTarget === uid
+                            ? 'border-purple-400 bg-purple-500/25 text-white'
+                            : 'border-white/10 bg-slate-950/60 text-slate-300 hover:border-white/25'
+                        }`}
+                      >
+                        {getPlayerName(uid)}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    onNightAction({
+                      targetUserIds: [],
+                      healVictim: witchHeal,
+                      poisonTargetId: witchPoisonTarget,
+                      witchAction:
+                        witchHeal && witchPoisonTarget
+                          ? 'both'
+                          : witchHeal
+                            ? 'heal'
+                            : witchPoisonTarget
+                              ? 'poison'
+                              : 'none',
+                    })
+                  }
+                  className="rounded-xl bg-purple-500 px-4 py-2 text-xs font-bold text-white hover:bg-purple-400"
+                >
+                  Xác nhận quyết định Phù Thủy
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {prompt.validTargetIds.map((uid) => {
+                  const isSelected = selectedTargets.includes(uid);
+                  return (
+                    <button
+                      key={uid}
+                      type="button"
+                      onClick={() =>
+                        toggleTargetSelection(
+                          uid,
+                          prompt.actionType === 'select_two' ? 2 : 1,
+                        )
+                      }
+                      className={`rounded-xl border px-3 py-2.5 text-xs font-semibold transition ${
+                        isSelected
+                          ? 'border-indigo-400 bg-indigo-500/30 text-white'
+                          : 'border-white/10 bg-slate-950/60 text-slate-300 hover:border-white/25'
+                      }`}
+                    >
+                      {getPlayerName(uid)}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={selectedTargets.length === 0}
+                  onClick={() => onNightAction({ targetUserIds: selectedTargets })}
+                  className="rounded-xl bg-indigo-500 px-4 py-2 text-xs font-bold text-white hover:bg-indigo-400 disabled:opacity-40"
+                >
+                  Xác nhận chọn ({selectedTargets.length})
+                </button>
+                {(prompt.roleId === 'robber' || prompt.roleId === 'hunter') && (
+                  <button
+                    type="button"
+                    onClick={() => onNightAction({ targetUserIds: [] })}
+                    className="rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-xs font-medium text-slate-300 hover:bg-white/10"
+                  >
+                    Bỏ qua
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Màn hình chờ ban đêm cho người đang ngủ */}
+      {isNightPhaseClient(roomState.phase) && !prompt && !roomState.myIsModerator && (
+        <div className="rounded-2xl border border-white/10 bg-slate-950/60 p-5 text-center text-xs text-slate-400">
+          🌙 Màn đêm yên tĩnh... Các nhân vật đặc biệt đang thực hiện nhiệm vụ của mình.
+        </div>
+      )}
+
+      {/* Bảng Bỏ phiếu ban ngày */}
+      {roomState.phase === 'DAY_VOTING' && roomState.myIsAlive && !roomState.myIsModerator && (
+        <div className="rounded-2xl border border-amber-400/35 bg-amber-950/20 p-5 space-y-3">
+          <div className="flex items-center gap-2 text-sm font-bold text-amber-300">
+            <Vote className="h-4 w-4" />
+            <span>Bỏ phiếu treo cổ người tình nghi</span>
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {roomState.players
+              .filter((p) => p.isAlive && !p.isSpectatorModerator)
+              .map((p) => {
+                const isVoted = myPlayer?.votedForUserId === p.userId;
+                return (
+                  <button
+                    key={p.userId}
+                    type="button"
+                    onClick={() => onVote(isVoted ? null : p.userId)}
+                    className={`flex items-center justify-between rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                      isVoted
+                        ? 'border-amber-400 bg-amber-500/25 text-white'
+                        : 'border-white/10 bg-slate-950/60 text-slate-200 hover:border-amber-400/40'
+                    }`}
+                  >
+                    <span className="truncate">{p.displayName}</span>
+                    {p.voteCount > 0 && (
+                      <span className="ml-1.5 rounded-full bg-amber-500/25 px-1.5 py-0.5 text-[10px] text-amber-200">
+                        {p.voteCount}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+          </div>
+          <button
+            type="button"
+            onClick={() => onVote(null)}
+            className="rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs text-slate-300 hover:bg-white/10"
+          >
+            Bỏ phiếu trắng (Không treo cổ)
+          </button>
+        </div>
+      )}
+
+      {/* Bảng Điều Khiển cho Quản Trò đứng ngoài quan sát */}
+      {roomState.myIsModerator && roomState.phase !== 'LOBBY' && (
+        <div className="rounded-2xl border border-amber-500/35 bg-slate-900/90 p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-sm font-bold text-amber-300">
+              <ShieldAlert className="h-4 w-4" />
+              <span>Bảng Quản Trò Quan Sát</span>
+            </div>
+            {roomState.phase !== 'GAME_OVER' && (
+              <button
+                type="button"
+                onClick={() => onModAdvancePhase()}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-3.5 py-2 text-xs font-bold text-slate-950 hover:bg-amber-400"
+              >
+                <Sliders className="h-3.5 w-3.5" />
+                <span>Chuyển pha tiếp theo</span>
+              </button>
+            )}
+          </div>
+
+          {roomState.moderatorTracker && (
+            <div className="space-y-1.5">
+              <div className="text-xs font-semibold text-slate-300">
+                Tiến độ thao tác ban đêm:
+              </div>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {roomState.moderatorTracker.map((item) => (
+                  <div
+                    key={item.userId}
+                    className="flex items-center justify-between rounded-xl border border-white/10 bg-slate-950/60 px-3 py-2 text-xs"
+                  >
+                    <div>
+                      <span className="font-semibold text-white">{item.displayName}</span>
+                      <span className="ml-1.5 text-[11px] text-indigo-300">
+                        ({getRoleName(item.roleId)})
+                      </span>
+                      <div className="text-[11px] text-slate-400">{item.selectedSummary}</div>
+                    </div>
+                    {item.hasNightActionNow ? (
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                          item.isDone
+                            ? 'bg-emerald-500/20 text-emerald-300'
+                            : 'bg-amber-500/20 text-amber-300'
+                        }`}
+                      >
+                        {item.isDone ? '✅ Đã xong' : '⏳ Chờ'}
+                      </span>
+                    ) : (
+                      <span className="text-[10px] text-slate-500">Ngủ</span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Bảng Tổng Kết Trận Đấu */}
+      {roomState.phase === 'GAME_OVER' && roomState.gameOverSummary && (
+        <div className="rounded-2xl border border-emerald-400/35 bg-gradient-to-br from-slate-900 to-indigo-950/50 p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <Trophy className="h-8 w-8 text-amber-400" />
+              <div>
+                <h2 className="text-lg font-bold text-white">
+                  {getFactionWinLabel(roomState.gameOverSummary.winningFaction)} Chiến Thắng!
+                </h2>
+                <p className="text-xs text-slate-300">{roomState.gameOverSummary.reason}</p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              {isHost && (
+                <button
+                  type="button"
+                  onClick={onPlayAgain}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-400"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  <span>Chơi lại</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onLeaveRoom}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-4 py-2 text-xs font-semibold text-white hover:bg-white/20"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                <span>Outgame</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="grid gap-2 sm:grid-cols-2">
+            {roomState.players
+              .filter((p) => !p.isSpectatorModerator)
+              .map((p) => {
+                const isWinner = roomState.gameOverSummary?.winnerUserIds.includes(p.userId);
+                const roleId = roomState.gameOverSummary?.revealedRoles[p.userId] ?? p.revealedRoleId;
+                const delta = roomState.gameOverSummary?.rankDeltas[p.userId] ?? 0;
+                return (
+                  <div
+                    key={p.userId}
+                    className={`flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-xs ${
+                      isWinner
+                        ? 'border-emerald-400/40 bg-emerald-500/10'
+                        : 'border-white/10 bg-slate-950/60'
+                    }`}
+                  >
+                    <div>
+                      <span className="font-bold text-white">{p.displayName}</span>
+                      <span className="ml-2 text-indigo-300">{getRoleName(roleId)}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                          isWinner
+                            ? 'bg-emerald-500/20 text-emerald-300'
+                            : 'bg-rose-500/20 text-rose-300'
+                        }`}
+                      >
+                        {isWinner ? 'Thắng' : 'Thua'}
+                      </span>
+                      <span className="font-mono text-[11px] text-amber-300">
+                        {delta >= 0 ? `+${delta}` : delta} pts
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

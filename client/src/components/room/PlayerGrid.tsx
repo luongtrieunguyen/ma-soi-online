@@ -1,0 +1,147 @@
+import { useEffect, useState } from 'react';
+import { Crown, Heart, Mic, MicOff, Skull, Vote, WifiOff } from 'lucide-react';
+import type { RoomPlayerView, SanitizedRoomState } from '@shared/index';
+import { getAvatarGradient, getRoleName } from '../../utils/roleHelpers';
+
+interface PlayerGridProps {
+  roomState: SanitizedRoomState;
+  onForceMute: (targetUserId: string) => void;
+}
+
+export function PlayerGrid({ roomState, onForceMute }: PlayerGridProps) {
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const hasAnyMicOn = roomState.players.some((p) => p.isMicOn && p.micEndsAt);
+
+  useEffect(() => {
+    if (!hasAnyMicOn) return;
+    const timer = window.setInterval(() => setNowMs(Date.now()), 250);
+    return () => window.clearInterval(timer);
+  }, [hasAnyMicOn]);
+
+  const amIHost = Boolean(
+    roomState.players.find((p) => p.userId === roomState.myUserId)?.isHost,
+  );
+
+  const renderCard = (player: RoomPlayerView) => {
+    const isMe = player.userId === roomState.myUserId;
+    const micSecLeft =
+      player.isMicOn && player.micEndsAt
+        ? Math.max(0, Math.ceil((player.micEndsAt - nowMs) / 1000))
+        : 0;
+
+    return (
+      <div
+        key={player.userId}
+        className={`relative flex flex-col justify-between rounded-2xl border p-3.5 transition ${
+          !player.isAlive && !player.isSpectatorModerator
+            ? 'border-white/5 bg-slate-950/60 opacity-60'
+            : player.isMicOn
+              ? 'border-emerald-400/70 bg-emerald-500/10 shadow-lg shadow-emerald-500/10'
+              : isMe
+                ? 'border-indigo-400/50 bg-indigo-500/10'
+                : 'border-white/10 bg-slate-900/75'
+        }`}
+      >
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="relative">
+              <div
+                className={`flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br ${getAvatarGradient(
+                  player.avatarKey,
+                )} text-sm font-bold text-white`}
+              >
+                {player.displayName.charAt(0).toUpperCase()}
+              </div>
+              {player.isMicOn && (
+                <span className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-emerald-500 text-[9px] font-bold text-white ring-2 ring-slate-900">
+                  <Mic className="h-2.5 w-2.5" />
+                </span>
+              )}
+            </div>
+
+            <div className="min-w-0">
+              <div className="flex items-center gap-1">
+                <span className="truncate text-xs font-bold text-white">
+                  {player.displayName}
+                  {isMe && <span className="ml-1 text-[10px] text-indigo-300">(Bạn)</span>}
+                </span>
+                {player.isHost && (
+                  <Crown className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+                )}
+              </div>
+              <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[10px] text-slate-400">
+                {player.isSpectatorModerator ? (
+                  <span className="rounded bg-amber-500/20 px-1.5 py-0.5 font-semibold text-amber-300">
+                    Quản trò
+                  </span>
+                ) : (
+                  <span>Ghế #{player.seatNumber}</span>
+                )}
+                {!player.isConnected && (
+                  <span className="inline-flex items-center gap-0.5 text-rose-400">
+                    <WifiOff className="h-3 w-3" /> Mất mạng
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {!player.isAlive && !player.isSpectatorModerator && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/20 px-2 py-0.5 text-[10px] font-semibold text-rose-300">
+              <Skull className="h-3 w-3" /> Đã chết
+            </span>
+          )}
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-1.5">
+          <div className="flex flex-wrap items-center gap-1">
+            {player.revealedRoleId && (
+              <span className="rounded-lg bg-indigo-500/20 px-2 py-0.5 text-[11px] font-semibold text-indigo-200">
+                {getRoleName(player.revealedRoleId)}
+              </span>
+            )}
+            {player.isWolfTeammate && (
+              <span className="rounded-lg bg-red-500/20 px-2 py-0.5 text-[10px] font-semibold text-red-300">
+                Đồng bọn Sói
+              </span>
+            )}
+            {player.isLoverPartner && (
+              <span className="inline-flex items-center gap-1 rounded-lg bg-pink-500/20 px-2 py-0.5 text-[10px] font-semibold text-pink-300">
+                <Heart className="h-3 w-3" /> Người yêu
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            {player.isMicOn && (
+              <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-300">
+                🎙 {micSecLeft}s
+              </span>
+            )}
+            {amIHost && player.isMicOn && !isMe && (
+              <button
+                type="button"
+                onClick={() => onForceMute(player.userId)}
+                className="rounded-lg bg-rose-500/20 p-1 text-rose-300 hover:bg-rose-500/35"
+                title="Tắt mic người chơi này"
+              >
+                <MicOff className="h-3 w-3" />
+              </button>
+            )}
+            {roomState.phase === 'DAY_VOTING' && player.voteCount > 0 && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 px-2 py-0.5 text-[11px] font-bold text-amber-300">
+                <Vote className="h-3 w-3" /> {player.voteCount}
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      {roomState.players.map(renderCard)}
+    </div>
+  );
+}
