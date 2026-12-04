@@ -32,6 +32,8 @@ export const env = {
   turnCredential: process.env.TURN_CREDENTIAL?.trim() ?? '',
   meteredAppName: process.env.METERED_APP_NAME?.trim() ?? '',
   meteredApiKey: process.env.METERED_API_KEY?.trim() ?? '',
+  cfTurnKeyId: process.env.CF_TURN_KEY_ID?.trim() ?? '',
+  cfTurnApiToken: process.env.CF_TURN_API_TOKEN?.trim() ?? '',
   get isSupabaseConfigured(): boolean {
     return (
       this.supabaseUrl.length > 0 &&

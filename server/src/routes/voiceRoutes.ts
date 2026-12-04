@@ -14,6 +14,42 @@ const DEFAULT_STUN_SERVERS: IceServerItem[] = [
 ];
 
 let cachedMeteredServers: { servers: IceServerItem[]; expiresAt: number } | null = null;
+let cachedCloudflareServers: { servers: IceServerItem[]; expiresAt: number } | null = null;
+
+async function fetchCloudflareTurnServers(): Promise<IceServerItem[]> {
+  if (!env.cfTurnKeyId || !env.cfTurnApiToken) return [];
+
+  if (cachedCloudflareServers && Date.now() < cachedCloudflareServers.expiresAt) {
+    return cachedCloudflareServers.servers;
+  }
+
+  try {
+    const endpoint = `https://rtc.live.cloudflare.com/v1/turn/keys/${encodeURIComponent(env.cfTurnKeyId)}/credentials/generate-ice-servers`;
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${env.cfTurnApiToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ ttl: 86400 }),
+    });
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    const payload = (await response.json()) as { iceServers?: IceServerItem[] };
+    const list = Array.isArray(payload.iceServers) ? payload.iceServers : [];
+    if (list.length > 0) {
+      cachedCloudflareServers = {
+        servers: list,
+        expiresAt: Date.now() + 6 * 3600_000, // Cache 6h (credential TTL là 24h)
+      };
+      return list;
+    }
+  } catch (err) {
+    console.warn('[Voice] Failed fetching Cloudflare TURN credentials:', err);
+  }
+  return [];
+}
 
 async function fetchMeteredTurnServers(): Promise<IceServerItem[]> {
   if (!env.meteredAppName || !env.meteredApiKey) return [];
@@ -23,7 +59,11 @@ async function fetchMeteredTurnServers(): Promise<IceServerItem[]> {
   }
 
   try {
-    const endpoint = `https://${encodeURIComponent(env.meteredAppName)}.metered.live/api/v1/turn/credentials?apiKey=${encodeURIComponent(env.meteredApiKey)}`;
+    const cleanAppName = env.meteredAppName
+      .replace(/^https?:\/\//i, '')
+      .replace(/\.metered\.live.*$/i, '')
+      .trim();
+    const endpoint = `https://${encodeURIComponent(cleanAppName)}.metered.live/api/v1/turn/credentials?apiKey=${encodeURIComponent(env.meteredApiKey)}`;
     const response = await fetch(endpoint);
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}`);
@@ -47,6 +87,14 @@ export const voiceRouter = Router();
 voiceRouter.get('/ice-servers', async (_req, res) => {
   const servers: IceServerItem[] = [...DEFAULT_STUN_SERVERS];
   let hasTurn = false;
+
+  const cloudflare = await fetchCloudflareTurnServers();
+  if (cloudflare.length > 0) {
+    hasTurn = true;
+    for (const item of cloudflare) {
+      servers.push(item);
+    }
+  }
 
   if (env.turnUrls.length > 0) {
     hasTurn = true;
