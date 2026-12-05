@@ -6,11 +6,17 @@ import {
   Moon,
   PlusCircle,
   Radio,
+  Scale,
   Trophy,
   UserCircle,
   Users,
 } from 'lucide-react';
-import type { PublicRoomSummary, RoomSettings, UserProfile } from '@shared/index';
+import {
+  calculateDeckBalanceScore,
+  type PublicRoomSummary,
+  type RoomSettings,
+  type UserProfile,
+} from '@shared/index';
 import { RoleDetailModal } from '../components/RoleDetailModal';
 import { getPhaseLabel } from '../utils/roleHelpers';
 import { CreateRoomTab } from './CreateRoomTab';
@@ -153,6 +159,7 @@ export function LobbyPage({
                 {rooms.map((room) => {
                   const isFull = room.currentPlayers >= room.maxPlayers;
                   const isPlaying = room.phase !== 'LOBBY';
+                  const balance = calculateDeckBalanceScore(room.roleCounts);
                   return (
                     <div
                       key={room.roomId}
@@ -186,6 +193,16 @@ export function LobbyPage({
                             {room.hostMode === 'MANUAL_MODERATOR'
                               ? 'Quản trò đứng ngoài'
                               : 'Tự động + Host chơi'}
+                          </span>
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-medium ${
+                              balance.isBalanced
+                                ? 'bg-emerald-500/15 text-emerald-300'
+                                : 'bg-amber-500/15 text-amber-300'
+                            }`}
+                          >
+                            <Scale className="h-3 w-3" />
+                            <span>{balance.label}</span>
                           </span>
                         </div>
                       </div>

@@ -11,6 +11,7 @@ export const VILLAGER_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Nhân vật cơ bản nhất của Phe Dân Làng. Ban đêm ngủ yên, ban ngày lắng nghe, quan sát lập luận của mọi người để tìm ra Ma Sói và bỏ phiếu treo cổ.',
     imagePath: '/images/roles/villager.png',
+    balanceScore: 1,
     implementationTier: 'core_wave_1',
     nightStage: 'none',
     randomPoolCategory: 'rrv',
@@ -25,6 +26,7 @@ export const VILLAGER_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Quân bài chủ lực của Phe Dân Làng. Mỗi đêm được chọn 1 người chơi bất kỳ để kiểm tra họ thuộc phe Thiện, Ác hay Độc lập (hoặc xem chính xác lá bài tùy cài đặt của Quản trò).',
     imagePath: '/images/roles/seer.png',
+    balanceScore: 6,
     implementationTier: 'core_wave_1',
     nightStage: 'info_protect',
     randomPoolCategory: 'rsv',
@@ -40,6 +42,7 @@ export const VILLAGER_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Mỗi đêm chọn 1 người chơi (có thể tự bảo vệ mình nếu Quản trò cho phép) để che chở khỏi đòn tấn công của Ma Sói. Theo luật mặc định không được bảo vệ cùng 1 người 2 đêm liên tiếp.',
     imagePath: '/images/roles/bodyguard.png',
+    balanceScore: 3,
     implementationTier: 'core_wave_1',
     nightStage: 'info_protect',
     randomPoolCategory: 'rsv',
@@ -55,6 +58,7 @@ export const VILLAGER_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Sở hữu 2 bình thuốc quyền năng dùng 1 lần duy nhất mỗi ván: Bình Cứu giúp hồi sinh nạn nhân vừa bị Sói cắn trong đêm; Bình Độc tiêu diệt bất kỳ ai Phù Thủy nghi ngờ vào ban đêm.',
     imagePath: '/images/roles/witch.png',
+    balanceScore: 4,
     implementationTier: 'core_wave_1',
     nightStage: 'late_witch',
     randomPoolCategory: 'rsv',
@@ -70,6 +74,7 @@ export const VILLAGER_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Nếu Thợ Săn bị Sói cắn hoặc bị treo cổ ban ngày, Thợ Săn có quyền rút súng bắn chết ngay lập tức 1 người chơi khác trước khi rời khỏi bàn chơi.',
     imagePath: '/images/roles/hunter.png',
+    balanceScore: 3,
     implementationTier: 'core_wave_1',
     nightStage: 'none',
     randomPoolCategory: 'rsv',
@@ -85,6 +90,7 @@ export const VILLAGER_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Thức dậy vào Đêm 1 để chọn 2 người chơi trở thành Cặp Đôi (Lovers). Nếu 1 người chết, người kia cũng chết theo. Nếu 2 người thuộc 2 phe đối lập, họ tạo thành Phe Cặp Đôi độc lập.',
     imagePath: '/images/roles/cupid.png',
+    balanceScore: 0,
     implementationTier: 'core_wave_1',
     nightStage: 'setup_night_1',
     nightOnlyOnFirst: true,
@@ -101,6 +107,7 @@ export const VILLAGER_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Già Làng chịu được 1 lần bị Sói cắn mà không chết (chỉ mất mạng đầu). Tuy nhiên, nếu Già Làng bị Dân làng bỏ phiếu treo cổ nhầm vào ban ngày, toàn bộ Phe Dân có thể mất hết chức năng đặc biệt.',
     imagePath: '/images/roles/elder.png',
+    balanceScore: 2,
     implementationTier: 'core_wave_1',
     nightStage: 'none',
     randomPoolCategory: 'rsv',
@@ -116,6 +123,7 @@ export const VILLAGER_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Từ đêm thứ 2 trở đi, Cô Bé có thể hé mắt theo dõi bầy Sói vào ban đêm. Tuy nhiên nếu không cẩn thận bị Sói phát hiện, Cô Bé có nguy cơ chết thay cho nạn nhân hoặc bị lộ thân phận.',
     imagePath: '/images/roles/little_girl.png',
+    balanceScore: 2,
     implementationTier: 'core_wave_1',
     nightStage: 'info_protect',
     randomPoolCategory: 'rrv',
@@ -131,6 +139,7 @@ export const VILLAGER_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Người có tiếng nói uy tín nhất làng. Phiếu bầu treo cổ vào ban ngày của Trưởng Làng được tính là 2 phiếu (hoặc là lá phiếu quyết định khi hòa phiếu tùy cài đặt Quản trò).',
     imagePath: '/images/roles/village_chief.png',
+    balanceScore: 2,
     implementationTier: 'core_wave_1',
     nightStage: 'none',
     randomPoolCategory: 'rrv',
@@ -146,6 +155,7 @@ export const VILLAGER_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Vào Đêm 1, Ăn Trộm được xem 2 lá bài dư hoặc mục tiêu để đổi lấy vai trò mới. Từ đó trở đi sẽ chơi theo vai trò vừa lấy được.',
     imagePath: '/images/roles/robber.png',
+    balanceScore: 1,
     implementationTier: 'core_wave_1',
     nightStage: 'setup_night_1',
     nightOnlyOnFirst: true,
@@ -161,6 +171,7 @@ export const VILLAGER_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Chọn một người chơi để tống giam vào ban đêm. Người bị giam được bảo vệ khỏi Sói nhưng không thể dùng kỹ năng đêm. Quản Ngục có kênh chat 1vs1 ẩn danh với tù nhân vào ban đêm và có 1 viên đạn xử tử.',
     imagePath: '/images/roles/jailer.png',
+    balanceScore: 5,
     implementationTier: 'core_wave_1',
     nightStage: 'disrupt_control',
     can1v1Night: true,
@@ -177,6 +188,7 @@ export const VILLAGER_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Tương tự Bảo Vệ, mỗi đêm Bác Sĩ chọn 1 người để chữa trị. Nếu người đó bị Sói tấn công trong đêm, họ sẽ sống sót.',
     imagePath: '/images/roles/doctor.png',
+    balanceScore: 3,
     implementationTier: 'extended_wave_2',
     nightStage: 'info_protect',
     randomPoolCategory: 'rrv',
@@ -191,6 +203,7 @@ export const VILLAGER_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Người canh gác kiên cường có tối đa 3 lần bảo vệ người chơi khỏi bị Sói cắn trong cả ván đấu.',
     imagePath: '/images/roles/night_watchman.png',
+    balanceScore: 3,
     implementationTier: 'extended_wave_2',
     nightStage: 'info_protect',
     randomPoolCategory: 'rrv',
@@ -205,6 +218,7 @@ export const VILLAGER_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Có 6 miếng thịt dùng phân phát vào ban đêm để che chở cho người chơi khỏi đòn tấn công của Ma Sói.',
     imagePath: '/images/roles/butcher.png',
+    balanceScore: 3,
     implementationTier: 'extended_wave_2',
     nightStage: 'info_protect',
     randomPoolCategory: 'rrv',
@@ -219,6 +233,7 @@ export const VILLAGER_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Có thể dùng nước thánh ném vào người chơi: nếu đối phương là Ma Sói, Sói sẽ chết ngay; nếu đối phương là Dân, chính Thầy Tu sẽ phải hy sinh.',
     imagePath: '/images/roles/priest.png',
+    balanceScore: 3,
     implementationTier: 'extended_wave_2',
     nightStage: 'info_protect',
     randomPoolCategory: 'rsv',
@@ -233,6 +248,7 @@ export const VILLAGER_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Có khả năng nghe và trò chuyện với linh hồn người chết vào ban đêm, đồng thời có 1 lần hồi sinh một người chơi Phe Dân.',
     imagePath: '/images/roles/medium.png',
+    balanceScore: 3,
     implementationTier: 'extended_wave_2',
     nightStage: 'info_protect',
     can1v1Night: true,
@@ -248,6 +264,7 @@ export const VILLAGER_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Mỗi đêm Thám Tử chọn 2 người chơi bất kỳ để điều tra xem 2 người này thuộc cùng một phe hay khác phe nhau.',
     imagePath: '/images/roles/detective.png',
+    balanceScore: 4,
     implementationTier: 'extended_wave_2',
     nightStage: 'info_protect',
     randomPoolCategory: 'rsv',
@@ -262,6 +279,7 @@ export const VILLAGER_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Sở hữu 2 viên đạn có thể bắn hạ trực tiếp một người chơi vào ban ngày, nhưng sẽ làm lộ danh tính Xạ Thủ sau phát bắn đầu tiên.',
     imagePath: '/images/roles/gunner.png',
+    balanceScore: 4,
     implementationTier: 'extended_wave_2',
     nightStage: 'none',
     randomPoolCategory: 'rsv',
@@ -276,6 +294,7 @@ export const VILLAGER_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Khi kích hoạt lật thân phận Thị Trưởng vào ban ngày, mỗi lá phiếu của Thị Trưởng từ đó về sau được tính gấp đôi.',
     imagePath: '/images/roles/mayor.png',
+    balanceScore: 2,
     implementationTier: 'extended_wave_2',
     nightStage: 'none',
     randomPoolCategory: 'rrv',
@@ -290,6 +309,7 @@ export const VILLAGER_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Có khả năng điều tra hoặc bảo vệ trật tự làng vào ban đêm theo biến thể Quản trò cấu hình.',
     imagePath: '/images/roles/sheriff.png',
+    balanceScore: 3,
     implementationTier: 'extended_wave_2',
     nightStage: 'info_protect',
     randomPoolCategory: 'rrv',
@@ -304,6 +324,7 @@ export const VILLAGER_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Ban đêm chọn 1 người chơi để càm ràm/khóa miệng, khiến người đó không thể phát biểu hay bỏ phiếu vào ban ngày tiếp theo.',
     imagePath: '/images/roles/grumpy_grandma.png',
+    balanceScore: 2,
     implementationTier: 'extended_wave_2',
     nightStage: 'disrupt_control',
     randomPoolCategory: 'rrv',
@@ -318,6 +339,7 @@ export const VILLAGER_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Khi dùng hoa bảo vệ ai đó, người đó sẽ miễn nhiễm bị treo cổ vào ban ngày hôm đó.',
     imagePath: '/images/roles/flower_child.png',
+    balanceScore: 2,
     implementationTier: 'extended_wave_2',
     nightStage: 'none',
     randomPoolCategory: 'rrv',
@@ -332,6 +354,7 @@ export const VILLAGER_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Đánh dấu 1 người chơi mỗi đêm. Ngay khi Cậu Bé Miệng Bự chết, danh tính thật của người đang bị đánh dấu sẽ được công khai cho cả làng.',
     imagePath: '/images/roles/loudmouth.png',
+    balanceScore: 2,
     implementationTier: 'extended_wave_2',
     nightStage: 'info_protect',
     randomPoolCategory: 'rrv',
@@ -346,6 +369,7 @@ export const VILLAGER_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Ban đêm chọn 1 người chơi để đánh dấu báo thù. Nếu Kẻ Báo Thù bị giết, người được chọn ở đêm gần nhất cũng sẽ chết theo.',
     imagePath: '/images/roles/avenger.png',
+    balanceScore: 2,
     implementationTier: 'extended_wave_2',
     nightStage: 'info_protect',
     randomPoolCategory: 'rrv',
@@ -360,6 +384,7 @@ export const VILLAGER_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Ban đêm đến nhà 1 người chơi khác ngủ qua đêm. Sói cắn nhà Kỹ Nữ sẽ trượt, nhưng nếu ngủ nhầm nhà Sói hoặc chủ nhà bị Sói cắn thì Kỹ Nữ sẽ chết.',
     imagePath: '/images/roles/prostitute.png',
+    balanceScore: 1,
     implementationTier: 'extended_wave_2',
     nightStage: 'info_protect',
     randomPoolCategory: 'rrv',
@@ -374,6 +399,7 @@ export const VILLAGER_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Có thể lực phi thường giúp sống sót thêm 1 ngày sau khi bị Sói cắn trước khi gục ngã vào đêm tiếp theo.',
     imagePath: '/images/roles/tough_guy.png',
+    balanceScore: 2,
     implementationTier: 'extended_wave_2',
     nightStage: 'none',
     randomPoolCategory: 'rrv',
@@ -388,6 +414,7 @@ export const VILLAGER_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Có 1 lần kích hoạt quyền hòa bình để ngăn làng treo cổ bất kỳ ai trong ngày hôm đó, đồng thời tiết lộ vai trò 1 người.',
     imagePath: '/images/roles/pacifist.png',
+    balanceScore: 2,
     implementationTier: 'extended_wave_2',
     nightStage: 'none',
     randomPoolCategory: 'rrv',
@@ -402,6 +429,7 @@ export const VILLAGER_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Ban đêm đặt bẫy tại nhà một người chơi. Nếu bẫy kích hoạt và Sói tấn công ngôi nhà đó, con Sói yếu nhất sẽ dính bẫy chết.',
     imagePath: '/images/roles/beast_hunter.png',
+    balanceScore: 3,
     implementationTier: 'extended_wave_2',
     nightStage: 'info_protect',
     randomPoolCategory: 'rsv',
@@ -416,6 +444,7 @@ export const VILLAGER_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Ban đầu giống Dân thường, nhưng ngay khi Tiên Tri thật tử trận, Tiên Tri Tập Sự sẽ kế thừa khả năng soi vào mỗi đêm.',
     imagePath: '/images/roles/apprentice_seer.png',
+    balanceScore: 2,
     implementationTier: 'extended_wave_2',
     nightStage: 'none',
     randomPoolCategory: 'rrv',
@@ -430,6 +459,7 @@ export const VILLAGER_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Mỗi đêm kiểm tra hào quang của 1 người chơi (phân biệt phe Thiện, Ác hoặc Không rõ phe).',
     imagePath: '/images/roles/fortune_teller.png',
+    balanceScore: 3,
     implementationTier: 'extended_wave_2',
     nightStage: 'info_protect',
     randomPoolCategory: 'rsv',
@@ -444,6 +474,7 @@ export const VILLAGER_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Có 1 lần rải bột bạc vào ban ngày để ngăn Sói cắn người vào đêm kế tiếp (hoặc rèn giáp bảo vệ 1 người).',
     imagePath: '/images/roles/blacksmith.png',
+    balanceScore: 3,
     implementationTier: 'extended_wave_2',
     nightStage: 'none',
     randomPoolCategory: 'rrv',
@@ -458,6 +489,7 @@ export const VILLAGER_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Mỗi đêm tặng quà cho 1 người chơi với hiệu ứng hỗ trợ hoặc kiểm tra đặc biệt theo luật phòng.',
     imagePath: '/images/roles/santa.png',
+    balanceScore: 2,
     implementationTier: 'extended_wave_2',
     nightStage: 'info_protect',
     randomPoolCategory: 'rrv',
@@ -472,6 +504,7 @@ export const VILLAGER_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Đánh dấu 1 người chơi; thông tin về phe của người được chọn sẽ được công bố khi Người Khai Mệnh qua đời.',
     imagePath: '/images/roles/oracle.png',
+    balanceScore: 2,
     implementationTier: 'extended_wave_2',
     nightStage: 'info_protect',
     randomPoolCategory: 'rrv',

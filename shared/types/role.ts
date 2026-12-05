@@ -53,6 +53,8 @@ export interface RoleDefinition {
   shortDesc: string;
   detailedDesc: string;
   imagePath: string;
+  useCustomImage?: boolean; // Đặt true khi đã thêm ảnh thật vào client/public/images/roles/
+  balanceScore: number; // Dương (+): lợi phe Dân; Âm (-): lợi phe Sói / Solo
   implementationTier: RoleImplementationTier;
   nightStage: NightStagePriority;
   nightOnlyOnFirst?: boolean;

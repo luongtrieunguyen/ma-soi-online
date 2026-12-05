@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
-import { Info, Minus, Plus, Settings2, Users, Wand2 } from 'lucide-react';
+import { AlertTriangle, Info, Minus, Plus, Scale, Settings2, Users, Wand2 } from 'lucide-react';
 import {
   FACTION_GROUPS,
   ROLE_CATALOG,
   ROLE_RULE_FIELDS,
   ROOM_PRESETS,
+  calculateDeckBalanceScore,
   type FactionGroupId,
   type RoleDefinition,
   type RoomSettings,
@@ -87,6 +88,10 @@ export function RoleDeckConfigurator({
   };
 
   const isCountMatched = totalSelectedRoles === settings.maxPlayers;
+  const balance = useMemo(
+    () => calculateDeckBalanceScore(settings.roleCounts),
+    [settings.roleCounts],
+  );
 
   return (
     <div className="space-y-4">
@@ -111,6 +116,17 @@ export function RoleDeckConfigurator({
 
         <div className="flex items-center gap-2">
           <span
+            className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-bold ${
+              balance.isBalanced
+                ? 'bg-emerald-500/20 text-emerald-300'
+                : 'bg-amber-500/20 text-amber-300'
+            }`}
+            title="Điểm cân bằng mục tiêu trong khoảng -5 đến +5"
+          >
+            <Scale className="h-3.5 w-3.5" />
+            <span>{balance.label}</span>
+          </span>
+          <span
             className={`rounded-full px-3 py-1 text-xs font-bold ${
               isCountMatched
                 ? 'bg-emerald-500/20 text-emerald-300'
@@ -131,6 +147,13 @@ export function RoleDeckConfigurator({
           )}
         </div>
       </div>
+
+      {balance.warningText && (
+        <div className="flex items-start gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+          <span>{balance.warningText}</span>
+        </div>
+      )}
 
       <div className="flex flex-wrap gap-2">
         {ROOM_PRESETS.map((preset) => (
@@ -193,6 +216,18 @@ export function RoleDeckConfigurator({
                   <div className="flex items-center gap-1.5">
                     <span className="truncate text-xs font-semibold text-white">
                       {role.name}
+                    </span>
+                    <span
+                      className={`shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] font-bold ${
+                        role.balanceScore > 0
+                          ? 'bg-sky-500/20 text-sky-300'
+                          : role.balanceScore < 0
+                            ? 'bg-rose-500/20 text-rose-300'
+                            : 'bg-slate-500/20 text-slate-300'
+                      }`}
+                      title="Điểm cân bằng"
+                    >
+                      {role.balanceScore > 0 ? `+${role.balanceScore}` : role.balanceScore}
                     </span>
                     <button
                       type="button"

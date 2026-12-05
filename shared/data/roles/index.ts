@@ -61,6 +61,58 @@ export const ROLE_MAP: Record<string, RoleDefinition> = Object.fromEntries(
   ROLE_CATALOG.map((role) => [role.id, role]),
 );
 
+export const BALANCE_TOLERANCE = 5;
+
+export type DeckBalanceTone = 'balanced' | 'villager_favored' | 'wolf_favored';
+
+export interface DeckBalanceSummary {
+  score: number;
+  isBalanced: boolean;
+  tone: DeckBalanceTone;
+  label: string;
+  warningText: string | null;
+}
+
+export function calculateDeckBalanceScore(roleCounts: Record<string, number>): DeckBalanceSummary {
+  let score = 0;
+  for (const [roleId, rawCount] of Object.entries(roleCounts)) {
+    const count = Number(rawCount) || 0;
+    if (count <= 0) continue;
+    const role = ROLE_MAP[roleId];
+    if (!role) continue;
+    score += role.balanceScore * count;
+  }
+
+  const formattedScore = score > 0 ? `+${score}` : `${score}`;
+  if (score >= -BALANCE_TOLERANCE && score <= BALANCE_TOLERANCE) {
+    return {
+      score,
+      isBalanced: true,
+      tone: 'balanced',
+      label: `Cân bằng (${formattedScore})`,
+      warningText: null,
+    };
+  }
+
+  if (score > BALANCE_TOLERANCE) {
+    return {
+      score,
+      isBalanced: false,
+      tone: 'villager_favored',
+      label: `Lệch Phe Dân (${formattedScore})`,
+      warningText: `Tổng điểm cân bằng đang là ${formattedScore} (vượt +${BALANCE_TOLERANCE}). Bộ bài hiện lợi thế lớn cho Phe Dân — hãy thêm Sói/Solo hoặc bớt vai trò thiện mạnh.`,
+    };
+  }
+
+  return {
+    score,
+    isBalanced: false,
+    tone: 'wolf_favored',
+    label: `Lệch Phe Ác/Solo (${formattedScore})`,
+    warningText: `Tổng điểm cân bằng đang là ${formattedScore} (dưới -${BALANCE_TOLERANCE}). Bộ bài hiện quá bất lợi cho Phe Dân — hãy bớt Sói/Solo hoặc thêm vai trò hỗ trợ Phe Dân.`,
+  };
+}
+
 export interface RoomPreset {
   id: string;
   label: string;

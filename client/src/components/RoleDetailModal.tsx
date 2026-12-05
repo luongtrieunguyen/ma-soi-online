@@ -1,8 +1,9 @@
-import { X, BookOpen, Sliders } from 'lucide-react';
+import { X, BookOpen, Scale, Sliders } from 'lucide-react';
 import {
   FACTION_GROUPS,
   ROLE_MAP,
   ROLE_RULE_FIELDS,
+  calculateDeckBalanceScore,
   type RoleDefinition,
 } from '@shared/index';
 import { RoleAvatar } from './RoleAvatar';
@@ -39,6 +40,9 @@ export function RoleDetailModal({
       )
     : [];
 
+  const deckBalance =
+    !singleRole && roleCounts ? calculateDeckBalanceScore(roleCounts) : null;
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
       <div className="relative flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-slate-900 shadow-2xl">
@@ -57,6 +61,23 @@ export function RoleDetailModal({
         </div>
 
         <div className="flex-1 space-y-4 overflow-y-auto p-5">
+          {deckBalance && (
+            <div
+              className={`flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs ${
+                deckBalance.isBalanced
+                  ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200'
+                  : 'border-amber-500/35 bg-amber-500/10 text-amber-200'
+              }`}
+            >
+              <div className="flex items-center gap-2 font-semibold">
+                <Scale className="h-4 w-4 shrink-0" />
+                <span>Độ cân bằng bộ bài: {deckBalance.label}</span>
+              </div>
+              {!deckBalance.isBalanced && (
+                <span className="text-[11px] opacity-90">Ngoài ngưỡng ±5</span>
+              )}
+            </div>
+          )}
           {activeEntries.length === 0 ? (
             <p className="text-center text-sm text-slate-400">Chưa có vai trò nào được chọn.</p>
           ) : (
@@ -90,6 +111,17 @@ export function RoleDetailModal({
                           {faction.badge}
                         </span>
                       )}
+                      <span
+                        className={`rounded-md px-2 py-0.5 font-mono text-[11px] font-bold ${
+                          role.balanceScore > 0
+                            ? 'bg-sky-500/20 text-sky-300'
+                            : role.balanceScore < 0
+                              ? 'bg-rose-500/20 text-rose-300'
+                              : 'bg-slate-500/20 text-slate-300'
+                        }`}
+                      >
+                        Điểm cân bằng: {role.balanceScore > 0 ? `+${role.balanceScore}` : role.balanceScore}
+                      </span>
                     </div>
                     <p className="text-sm leading-relaxed text-slate-300">{role.detailedDesc}</p>
                   </div>

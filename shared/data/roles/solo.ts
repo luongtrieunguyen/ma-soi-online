@@ -11,6 +11,7 @@ export const SOLO_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Ban đêm thức dậy và đi cắn người cùng bầy Sói bình thường. Tuy nhiên ở mỗi đêm chẵn (đêm 2, 4, 6...), Sói Trắng được thức dậy riêng để cắn chết 1 con Sói khác. Thắng độc lập nếu là người duy nhất còn sống cuối trận.',
     imagePath: '/images/roles/white_wolf.png',
+    balanceScore: -5,
     implementationTier: 'core_wave_1',
     nightStage: 'attack_kill',
     nightInterval: 2,
@@ -27,6 +28,7 @@ export const SOLO_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Kẻ điều khiển tâm trí hoạt động độc lập. Mỗi đêm chọn 2 người chơi chưa bị thôi miên để ru ngủ. Ngay khi toàn bộ người chơi còn sống trên bàn đều đã bị thôi miên, Kẻ Thổi Sáo thắng ngay lập tức.',
     imagePath: '/images/roles/pied_piper.png',
+    balanceScore: -4,
     implementationTier: 'core_wave_1',
     nightStage: 'disrupt_control',
     maxCountHint: 1,
@@ -41,6 +43,7 @@ export const SOLO_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Mục tiêu duy nhất là khiến Dân làng nghi ngờ và treo cổ chính mình vào ban ngày. Nếu bị Sói cắn hoặc Phù Thủy đầu độc thì vẫn thua bình thường.',
     imagePath: '/images/roles/fool.png',
+    balanceScore: -2,
     implementationTier: 'core_wave_1',
     nightStage: 'none',
     randomPoolCategory: 'rvt',
@@ -56,6 +59,7 @@ export const SOLO_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Đầu trận được chỉ định 1 mục tiêu phe Dân. Phải tìm cách dẫn dắt dư luận để làng treo cổ mục tiêu đó. Nếu mục tiêu chết vì lý do khác (Sói cắn...), Thợ Săn Người hóa thành Thằng Ngố hoặc Dân.',
     imagePath: '/images/roles/headhunter.png',
+    balanceScore: -2,
     implementationTier: 'extended_wave_2',
     nightStage: 'none',
     randomPoolCategory: 'rvt',
@@ -70,6 +74,7 @@ export const SOLO_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Kẻ giết người độc lập không thể bị Sói cắn chết trực tiếp vào ban đêm (tùy biến thể), mỗi đêm chọn giết 1 người chơi để trở thành kẻ sống sót cuối cùng.',
     imagePath: '/images/roles/serial_killer.png',
+    balanceScore: -6,
     implementationTier: 'extended_wave_2',
     nightStage: 'attack_kill',
     randomPoolCategory: 'rk',
@@ -84,6 +89,7 @@ export const SOLO_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Mỗi đêm chọn tẩm xăng tối đa 2 ngôi nhà hoặc kích hoạt đốt cháy toàn bộ những ngôi nhà đã tẩm xăng.',
     imagePath: '/images/roles/arsonist.png',
+    balanceScore: -5,
     implementationTier: 'extended_wave_2',
     nightStage: 'attack_kill',
     randomPoolCategory: 'rk',
@@ -98,6 +104,7 @@ export const SOLO_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Đặt bom lên người chơi ban đêm; bom sẽ phát nổ vào đêm tiếp theo tiêu diệt mục tiêu và các đối tượng lân cận.',
     imagePath: '/images/roles/bomber.png',
+    balanceScore: -5,
     implementationTier: 'extended_wave_2',
     nightStage: 'attack_kill',
     randomPoolCategory: 'rk',
@@ -112,6 +119,7 @@ export const SOLO_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Sát thủ đơn độc có thể nhịn ăn để tích tối đa nhiều mạng ăn thịt trong một đêm nhằm quét sạch bàn chơi.',
     imagePath: '/images/roles/cannibal.png',
+    balanceScore: -5,
     implementationTier: 'extended_wave_2',
     nightStage: 'attack_kill',
     randomPoolCategory: 'rk',
@@ -126,6 +134,7 @@ export const SOLO_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Gây nhiễu tin nhắn/khả năng nói của mục tiêu và khiến mục tiêu tử vong vào cuối ngày tiếp theo.',
     imagePath: '/images/roles/hacker.png',
+    balanceScore: -4,
     implementationTier: 'extended_wave_2',
     nightStage: 'disrupt_control',
     randomPoolCategory: 'rk',
@@ -140,6 +149,7 @@ export const SOLO_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Ban đêm cắn lây nhiễm nạn nhân thành Xác Sống (có kênh chat nhóm Xác Sống ban đêm). Thắng khi toàn bộ người sống đều là Xác Sống.',
     imagePath: '/images/roles/zombie.png',
+    balanceScore: -4,
     implementationTier: 'extended_wave_2',
     nightStage: 'attack_kill',
     nightChatGroup: 'zombie',
@@ -155,6 +165,7 @@ export const SOLO_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Chiêu mộ tín đồ vào ban đêm (có kênh chat giáo phái riêng). Nếu chiêu mộ trúng Ma Sói, Giáo Chủ có nguy cơ chết.',
     imagePath: '/images/roles/cult_leader.png',
+    balanceScore: -4,
     implementationTier: 'extended_wave_2',
     nightStage: 'disrupt_control',
     nightChatGroup: 'cult',
@@ -170,6 +181,7 @@ export const SOLO_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Biến mục tiêu thành Đồng Phạm của mình; khi có đủ đồng phạm có thể thực hiện giết người vào ban đêm.',
     imagePath: '/images/roles/bandit.png',
+    balanceScore: -4,
     implementationTier: 'extended_wave_2',
     nightStage: 'attack_kill',
     randomPoolCategory: 'rk',
@@ -184,6 +196,7 @@ export const SOLO_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Đặt ảo ảnh lên người chơi ban đêm làm sai lệch thông tin khi chết và có thể kích hoạt giết toàn bộ người dính ảo ảnh.',
     imagePath: '/images/roles/illusionist.png',
+    balanceScore: -5,
     implementationTier: 'extended_wave_2',
     nightStage: 'disrupt_control',
     randomPoolCategory: 'rk',
@@ -198,6 +211,7 @@ export const SOLO_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Sao chép và ngụy trang thành danh tính của người chơi đã ngã xuống để hoạt động độc lập.',
     imagePath: '/images/roles/shapeshifter_wolf.png',
+    balanceScore: -3,
     implementationTier: 'extended_wave_2',
     nightStage: 'info_protect',
   },

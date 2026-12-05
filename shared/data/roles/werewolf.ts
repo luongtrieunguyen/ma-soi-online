@@ -11,6 +11,7 @@ export const WEREWOLF_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Thành viên nòng cốt của Phe Ma Sói. Ban đêm thấy mặt đồng bọn, có kênh chat riêng và cùng bỏ phiếu cắn chết 1 người chơi. Ban ngày phải giả dạng làm Dân làng vô tội.',
     imagePath: '/images/roles/werewolf.png',
+    balanceScore: -8,
     implementationTier: 'core_wave_1',
     nightStage: 'attack_kill',
     nightChatGroup: 'werewolf',
@@ -26,6 +27,7 @@ export const WEREWOLF_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Con Sói quyền lực nhất bầy. Nếu bầy Sói vote cắn hòa nhau, lựa chọn của Sói Đầu Đàn sẽ là quyết định cuối cùng (hoặc có phiếu cắn tính gấp đôi).',
     imagePath: '/images/roles/alpha_werewolf.png',
+    balanceScore: -9,
     implementationTier: 'core_wave_1',
     nightStage: 'attack_kill',
     nightChatGroup: 'werewolf',
@@ -42,6 +44,7 @@ export const WEREWOLF_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Là thành viên Phe Ma Sói. Khi Sói Con bị giết hoặc bị treo cổ, cơn thịnh nộ giúp bầy Sói được chọn tới 2 nạn nhân trong đêm tiếp theo.',
     imagePath: '/images/roles/wolf_cub.png',
+    balanceScore: -9,
     implementationTier: 'core_wave_1',
     nightStage: 'attack_kill',
     nightChatGroup: 'werewolf',
@@ -58,6 +61,7 @@ export const WEREWOLF_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Role biến thể linh hoạt: mặc định ban đầu ở phe Dân và Tiên Tri soi ra Dân, nhưng nếu bị Sói cắn vào ban đêm sẽ không chết mà chuyển thành Ma Sói từ đêm sau (Quản trò có thể đổi sang luật chọn phe ngay Đêm 1).',
     imagePath: '/images/roles/cursed_wolf.png',
+    balanceScore: -3,
     implementationTier: 'core_wave_1',
     nightStage: 'setup_night_1',
     nightOnlyOnFirst: true,
@@ -73,6 +77,7 @@ export const WEREWOLF_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Đi săn cùng bầy Sói nhưng có năng lực che giấu hào quang hắc ám, khiến Tiên Tri soi vào sẽ nhận kết quả như Dân làng (theo số lượt hoặc suốt trận tùy cài đặt).',
     imagePath: '/images/roles/hidden_wolf.png',
+    balanceScore: -9,
     implementationTier: 'extended_wave_2',
     nightStage: 'attack_kill',
     nightChatGroup: 'werewolf',
@@ -88,6 +93,7 @@ export const WEREWOLF_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Ngoài việc cùng Sói đi cắn, Sói Nguyền Rủa có thể khóa năng lực của 1 người chơi Phe Dân trong đêm.',
     imagePath: '/images/roles/curse_caster_wolf.png',
+    balanceScore: -8,
     implementationTier: 'extended_wave_2',
     nightStage: 'disrupt_control',
     nightChatGroup: 'werewolf',
@@ -103,6 +109,7 @@ export const WEREWOLF_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Vẫn tham gia cắn người cùng bầy Sói ban đêm, nhưng phải tuân thủ giới hạn nói chuyện đặc biệt vào ban ngày.',
     imagePath: '/images/roles/special_silent_wolf.png',
+    balanceScore: -7,
     implementationTier: 'extended_wave_2',
     nightStage: 'attack_kill',
     nightChatGroup: 'werewolf',
@@ -117,6 +124,7 @@ export const WEREWOLF_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Có 2 lần gieo ác mộng khiến mục tiêu ngủ li bì, không thể thực hiện kỹ năng ban đêm trong lượt đó.',
     imagePath: '/images/roles/nightmare_wolf.png',
+    balanceScore: -8,
     implementationTier: 'extended_wave_2',
     nightStage: 'disrupt_control',
     nightChatGroup: 'werewolf',
@@ -132,6 +140,7 @@ export const WEREWOLF_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Có thể kích hoạt trạng thái điên cuồng trong 1 đêm để phá hủy mọi lớp khiên Bảo Vệ / Bác Sĩ trên nạn nhân.',
     imagePath: '/images/roles/berserk_wolf.png',
+    balanceScore: -9,
     implementationTier: 'extended_wave_2',
     nightStage: 'attack_kill',
     nightChatGroup: 'werewolf',
@@ -147,6 +156,7 @@ export const WEREWOLF_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Có 1 lần kích hoạt bóng tối giúp tăng mạnh số phiếu bí mật của bầy Sói trong phiên bỏ phiếu ban ngày.',
     imagePath: '/images/roles/shadow_wolf.png',
+    balanceScore: -8,
     implementationTier: 'extended_wave_2',
     nightStage: 'attack_kill',
     nightChatGroup: 'werewolf',
@@ -162,6 +172,7 @@ export const WEREWOLF_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Bảo vệ đồng đội Ma Sói vào ban đêm khỏi bẫy, độc hoặc đòn tấn công từ Phe Dân/Solo.',
     imagePath: '/images/roles/guardian_wolf.png',
+    balanceScore: -8,
     implementationTier: 'extended_wave_2',
     nightStage: 'info_protect',
     nightChatGroup: 'werewolf',
@@ -177,6 +188,7 @@ export const WEREWOLF_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Đóng vai trò mắt thần cho phe Ác. Mỗi đêm được soi 1 người chơi để biết chính xác chức năng của họ.',
     imagePath: '/images/roles/wolf_seer.png',
+    balanceScore: -9,
     implementationTier: 'extended_wave_2',
     nightStage: 'info_protect',
     nightChatGroup: 'werewolf',
@@ -192,6 +204,7 @@ export const WEREWOLF_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Chọn 1 người mỗi đêm để phủ bùa: nếu Tiên Tri soi người đó trong đêm, kết quả trả về sẽ bị đảo thành Sói.',
     imagePath: '/images/roles/wolf_shaman.png',
+    balanceScore: -8,
     implementationTier: 'extended_wave_2',
     nightStage: 'disrupt_control',
     nightChatGroup: 'werewolf',
@@ -207,6 +220,7 @@ export const WEREWOLF_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Có 1 lần biến nạn nhân bị cắn thành Ma Sói đồng minh thay vì giết chết họ.',
     imagePath: '/images/roles/kitten_wolf.png',
+    balanceScore: -9,
     implementationTier: 'extended_wave_2',
     nightStage: 'attack_kill',
     nightChatGroup: 'werewolf',
@@ -222,6 +236,7 @@ export const WEREWOLF_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Chọn 1 người để trả thù: khi Sói Trẻ chết (nhất là khi bị treo cổ), nạn nhân bị đánh dấu sẽ chết ngay lập tức.',
     imagePath: '/images/roles/young_wolf.png',
+    balanceScore: -8,
     implementationTier: 'extended_wave_2',
     nightStage: 'info_protect',
     nightChatGroup: 'werewolf',
@@ -237,6 +252,7 @@ export const WEREWOLF_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Tham gia phe Ma Sói với khả năng làm dịu hoặc vô hiệu hóa một phiên bỏ phiếu ban ngày.',
     imagePath: '/images/roles/pacifist_wolf.png',
+    balanceScore: -8,
     implementationTier: 'extended_wave_2',
     nightStage: 'attack_kill',
     nightChatGroup: 'werewolf',

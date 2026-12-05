@@ -241,6 +241,9 @@ export class SupabaseRepository implements DatabaseRepository {
       }
     }
 
+    console.log(
+      `[DB] Saved match ${matchRow.id} (${input.players.length} players, winner: ${input.winningFaction})`,
+    );
     return matchRow.id;
   }
 
