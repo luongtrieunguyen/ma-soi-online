@@ -121,10 +121,10 @@ export function CommunicationPanel({
             <span>
               {isMicOn
                 ? isMicUnlimited
-                  ? 'Đang nói (Vĩnh viễn ∞)'
+                  ? 'Đang nói'
                   : `Đang nói (${micRemainingSec}s)`
                 : isMicUnlimited
-                  ? 'Bật Mic (Vĩnh viễn)'
+                  ? 'Bật Mic'
                   : `Bật Mic (${roomState.settings.micDurationSec}s)`}
             </span>
           </button>
@@ -160,13 +160,13 @@ export function CommunicationPanel({
           <span>
             Relay Voice:{' '}
             {hasTurn ? (
-              <strong className="text-emerald-300">STUN + TURN (Ổn định từ xa)</strong>
+              <strong className="text-emerald-300">Ổn định</strong>
             ) : (
-              <strong className="text-amber-300">Chỉ STUN (cần TURN cho 4G/khác mạng)</strong>
+              <strong className="text-amber-300">Chỉ LAN (không thể cho 4G/khác mạng)</strong>
             )}
           </span>
           {hasFailedPeer && (
-            <span className="font-semibold text-rose-300">P2P lỗi NAT</span>
+            <span className="font-semibold text-rose-300">Không thể kết nối</span>
           )}
         </div>
       </div>
@@ -210,14 +210,14 @@ export function CommunicationPanel({
       <div className="flex-1 space-y-2.5 overflow-y-auto p-3.5 text-xs">
         {isNightPhaseClient(roomState.phase) && !allowed.includes('public') && (
           <div className="rounded-xl border border-indigo-400/20 bg-indigo-500/10 px-3 py-2 text-[11px] text-indigo-200">
-            🌙 Ban đêm đã tắt Chat Chung. Chỉ vai trò đặc biệt / Quản trò được dùng kênh chat riêng.
+            🌙 Màn đêm buông xuống, tất cả mọi người đều đi ngủ cả rồi.
           </div>
         )}
 
         {visibleMessages.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center text-center text-slate-500">
             <MessageSquare className="mb-2 h-6 w-6 opacity-50" />
-            <span>Chưa có tin nhắn nào trong kênh này.</span>
+            <span>Chưa có ai lên tiếng...</span>
           </div>
         ) : (
           visibleMessages.map((msg) => {

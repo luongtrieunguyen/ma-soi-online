@@ -197,75 +197,77 @@ export function RoleDeckConfigurator({
         })}
       </div>
 
-      <div className="grid max-h-[340px] gap-2.5 overflow-y-auto pr-1 sm:grid-cols-2">
+      <div className="grid max-h-[420px] grid-cols-2 gap-3 overflow-y-auto pr-1 sm:grid-cols-3">
         {rolesInActiveGroup.map((role) => {
           const count = settings.roleCounts[role.id] ?? 0;
           const isLoverPassive = role.id === 'lovers_duo';
           return (
             <div
               key={role.id}
-              className={`flex items-center justify-between gap-2.5 rounded-xl border p-3 transition ${
+              className={`flex flex-col overflow-hidden rounded-2xl border transition ${
                 count > 0
-                  ? 'border-indigo-400/50 bg-indigo-500/10'
-                  : 'border-white/10 bg-slate-950/50'
+                  ? 'border-indigo-400/70 bg-indigo-500/10 shadow-lg shadow-indigo-500/10'
+                  : 'border-white/10 bg-slate-950/60'
               }`}
             >
-              <div className="flex min-w-0 items-center gap-2.5">
-                <RoleAvatar roleId={role.id} size="sm" />
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <span className="truncate text-xs font-semibold text-white">
-                      {role.name}
-                    </span>
-                    <span
-                      className={`shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] font-bold ${
-                        role.balanceScore > 0
-                          ? 'bg-sky-500/20 text-sky-300'
-                          : role.balanceScore < 0
-                            ? 'bg-rose-500/20 text-rose-300'
-                            : 'bg-slate-500/20 text-slate-300'
-                      }`}
-                      title="Điểm cân bằng"
-                    >
-                      {role.balanceScore > 0 ? `+${role.balanceScore}` : role.balanceScore}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setInspectRole(role)}
-                      className="shrink-0 rounded-full p-0.5 text-slate-400 transition hover:bg-white/10 hover:text-indigo-300"
-                      title="Xem mô tả chi tiết"
-                    >
-                      <Info className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                  <p className="line-clamp-1 text-[11px] text-slate-400">{role.shortDesc}</p>
+              {/* Khu vực hình đại diện lớn nhất với Điểm, (i) và Tên ngay trên hình ảnh (không có mô tả ngắn) */}
+              <div className="relative h-32 w-full overflow-hidden">
+                <RoleAvatar roleId={role.id} size="fill" />
+
+                <span
+                  className={`absolute left-2 top-2 rounded-md px-1.5 py-0.5 font-mono text-[10px] font-bold backdrop-blur-sm ${
+                    role.balanceScore > 0
+                      ? 'bg-sky-500/30 text-sky-200'
+                      : role.balanceScore < 0
+                        ? 'bg-rose-500/30 text-rose-200'
+                        : 'bg-slate-700/70 text-slate-200'
+                  }`}
+                  title="Điểm cân bằng"
+                >
+                  {role.balanceScore > 0 ? `+${role.balanceScore}` : role.balanceScore}
+                </span>
+
+                <button
+                  type="button"
+                  onClick={() => setInspectRole(role)}
+                  className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/55 text-slate-200 backdrop-blur-sm transition hover:bg-indigo-500 hover:text-white"
+                  title="Xem mô tả chi tiết"
+                >
+                  <Info className="h-4 w-4" />
+                </button>
+
+                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/55 to-transparent px-2.5 pb-2 pt-6">
+                  <div className="truncate text-xs font-bold text-white">{role.name}</div>
                 </div>
               </div>
 
-              {isLoverPassive ? (
-                <span className="shrink-0 rounded-lg bg-pink-500/15 px-2 py-1 text-[10px] font-medium text-pink-300">
-                  Qua Cupid
-                </span>
-              ) : (
-                <div className="flex shrink-0 items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => updateRoleCount(role.id, -1)}
-                    disabled={count === 0}
-                    className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/10 bg-slate-900 text-slate-200 hover:bg-white/10 disabled:opacity-30"
-                  >
-                    <Minus className="h-3.5 w-3.5" />
-                  </button>
-                  <span className="w-5 text-center text-xs font-bold text-white">{count}</span>
-                  <button
-                    type="button"
-                    onClick={() => updateRoleCount(role.id, 1)}
-                    className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/10 bg-slate-900 text-slate-200 hover:bg-white/10"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              )}
+              {/* Chân thẻ: Bộ đếm số lượng */}
+              <div className="flex items-center justify-center border-t border-white/10 bg-slate-950/80 px-2.5 py-2">
+                {isLoverPassive ? (
+                  <span className="rounded-lg bg-pink-500/15 px-2.5 py-1 text-[10px] font-medium text-pink-300">
+                    Qua Cupid
+                  </span>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => updateRoleCount(role.id, -1)}
+                      disabled={count === 0}
+                      className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/10 bg-slate-900 text-slate-200 hover:bg-white/10 disabled:opacity-30"
+                    >
+                      <Minus className="h-3.5 w-3.5" />
+                    </button>
+                    <span className="w-6 text-center text-xs font-bold text-white">{count}</span>
+                    <button
+                      type="button"
+                      onClick={() => updateRoleCount(role.id, 1)}
+                      className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/10 bg-slate-900 text-slate-200 hover:bg-white/10"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
           );
         })}

@@ -51,3 +51,8 @@ create index if not exists idx_match_players_match_id on public.match_players (m
 alter table public.users enable row level security;
 alter table public.matches enable row level security;
 alter table public.match_players enable row level security;
+
+-- BẮT BUỘC: Cấp quyền bảng cho role service_role / postgres (tránh lỗi "permission denied for table matches")
+grant usage on schema public to postgres, anon, authenticated, service_role;
+grant all on table public.users, public.matches, public.match_players to postgres, service_role;
+grant all on all sequences in schema public to postgres, service_role;

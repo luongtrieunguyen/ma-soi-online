@@ -51,6 +51,41 @@ export class GameEngine {
     this.scratchByRoom.delete(roomId);
   }
 
+  public handlePlayerRemovedMidMatch(room: InternalRoomState, removedUserId: string): void {
+    if (room.phase === 'LOBBY' || room.phase === 'GAME_OVER') return;
+
+    if (room.phase === 'HUNTER_SHOT' && room.pendingHunterUserId === removedUserId) {
+      this.resolveHunterShot(room, null);
+      return;
+    }
+
+    if (room.phase === 'DAY_SPEAKING') {
+      this.checkSkipSpeakingThreshold(room);
+    }
+
+    const win = checkWinCondition(room);
+    if (win.hasWinner) {
+      this.finishGame(room, win);
+      return;
+    }
+
+    if (
+      room.settings.hostMode === 'AUTO_PLAY' &&
+      (room.phase === 'NIGHT_SETUP' ||
+        room.phase === 'NIGHT_MAIN' ||
+        room.phase === 'NIGHT_WITCH') &&
+      this.areAllEligibleNightActorsDone(room)
+    ) {
+      if (room.phaseTimer) {
+        clearTimeout(room.phaseTimer);
+        room.phaseTimer = null;
+      }
+      if (room.phase === 'NIGHT_SETUP') this.enterNightMain(room);
+      else if (room.phase === 'NIGHT_MAIN') this.enterNightWitchOrMorning(room);
+      else this.resolveNightAndEnterMorning(room);
+    }
+  }
+
   public startGame(
     room: InternalRoomState,
     actorUserId: string,
@@ -67,7 +102,7 @@ export class GameEngine {
     if (seatCount !== room.settings.maxPlayers) {
       return {
         ok: false,
-        error: `Cần đủ ${room.settings.maxPlayers} người chơi để bắt đầu (hiện có ${seatCount}).`,
+        error: `Cần đủ ${room.settings.maxPlayers} người chơi để bắt đầu.`,
       };
     }
 
@@ -446,7 +481,7 @@ export class GameEngine {
         player.roleCharges.cancel_lynch = left - 1;
         room.lynchCancelledToday = true;
         room.systemAnnouncements.push(
-          `🕊️ Lệnh Hòa Bình đã được kích hoạt — hôm nay cả làng sẽ không treo cổ ai!`,
+          `🕊️ Lệnh Hòa Bình đã được kích hoạt - hôm nay cả làng sẽ không treo cổ ai!`,
         );
         roomManager.broadcastRoomState(room);
         return { ok: true };
@@ -559,7 +594,7 @@ export class GameEngine {
   }
 
   private enterNightSetup(room: InternalRoomState): void {
-    room.systemAnnouncements.push(`🌙 Đêm ${room.dayNumber} — Chuẩn bị (Thần Tình Yêu / Ăn Trộm / Bán Sói).`);
+    room.systemAnnouncements.push(`🌙 Đêm ${room.dayNumber} - Chuẩn bị có nhiều diễn biến bất ngờ.`);
     this.scheduleNightStageWithEmptyRandomDelay(
       room,
       'NIGHT_SETUP',
@@ -702,10 +737,10 @@ export class GameEngine {
 
     if (deathResult.deadUserIds.length === 0) {
       room.systemAnnouncements.push(
-        `☀️ Trời sáng (Ngày ${room.dayNumber}) — Đêm qua là một đêm bình yên, không ai thiệt mạng!`,
+        `☀️ Ngày ${room.dayNumber} - Đêm qua là một đêm bình yên, không ai thiệt mạng!`,
       );
     } else {
-      room.systemAnnouncements.push(`☀️ Trời sáng (Ngày ${room.dayNumber})!`);
+      room.systemAnnouncements.push(`☀️ Ngày ${room.dayNumber}!`);
       room.systemAnnouncements.push(...deathResult.announcements);
     }
 
@@ -785,7 +820,7 @@ export class GameEngine {
       ? 'Không giới hạn giờ mic'
       : `tối đa ${room.settings.micDurationSec}s/lượt`;
     room.systemAnnouncements.push(
-      `🗣️ Ngày ${room.dayNumber} — Thảo luận! Bấm Mic để phát biểu (${micHint}).`,
+      `🗣️ Ngày ${room.dayNumber} - Thảo luận! Bấm Mic để phát biểu (${micHint}).`,
     );
 
     this.transitionToPhase(
@@ -833,7 +868,7 @@ export class GameEngine {
       }
       room.skipSpeakingAgreedUserIds.clear();
       room.systemAnnouncements.push(
-        '⏩ Toàn bộ người chơi còn sống (trừ AFK) đã đồng ý chuyển ngay sang Bỏ phiếu!',
+        '⏩ Toàn bộ người chơi đã đồng ý chuyển ngay sang Bỏ phiếu!',
       );
       this.enterDayVoting(room);
       return;
@@ -890,7 +925,7 @@ export class GameEngine {
 
   private resolveDayVoting(room: InternalRoomState): void {
     if (room.lynchCancelledToday) {
-      room.systemAnnouncements.push('🕊️ Lệnh Hòa Bình có hiệu lực — Không có ai bị treo cổ hôm nay.');
+      room.systemAnnouncements.push('🕊️ Lệnh Hòa Bình có hiệu lực - Không có ai bị treo cổ hôm nay.');
       const win = checkWinCondition(room);
       if (win.hasWinner) this.finishGame(room, win);
       else this.startNextNight(room);
@@ -934,7 +969,7 @@ export class GameEngine {
     }
 
     if (!lynchedUserId) {
-      room.systemAnnouncements.push('⚖️ Kết quả bỏ phiếu hòa hoặc không đủ phiếu — Hôm nay không ai bị treo cổ.');
+      room.systemAnnouncements.push('⚖️ Kết quả bỏ phiếu hòa hoặc không đủ phiếu - Hôm nay không ai bị treo cổ.');
       const win = checkWinCondition(room);
       if (win.hasWinner) {
         this.finishGame(room, win);

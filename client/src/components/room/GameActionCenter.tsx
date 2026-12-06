@@ -432,7 +432,7 @@ export function GameActionCenter({
       {/* Màn hình chờ ban đêm cho người đang ngủ */}
       {isNightPhaseClient(roomState.phase) && !prompt && !roomState.myIsModerator && (
         <div className="rounded-2xl border border-white/10 bg-slate-950/60 p-5 text-center text-xs text-slate-400">
-          🌙 Màn đêm yên tĩnh... Các nhân vật đặc biệt đang thực hiện nhiệm vụ của mình.
+          🌙 Màn đêm yên tĩnh... Có một số người đang bí mật làm gì đó.
         </div>
       )}
 
@@ -444,7 +444,7 @@ export function GameActionCenter({
               Muốn bỏ qua phần thảo luận để bỏ phiếu ngay?
             </span>{' '}
             <span>
-              ({roomState.skipSpeakingAgreedUserIds.length}/{roomState.skipSpeakingRequiredCount} người sống đồng ý, không tính AFK)
+              ({roomState.skipSpeakingAgreedUserIds.length}/{roomState.skipSpeakingRequiredCount} người đồng ý)
             </span>
           </div>
 
@@ -461,7 +461,7 @@ export function GameActionCenter({
               <Vote className="h-3.5 w-3.5" />
               <span>
                 {roomState.skipSpeakingAgreedUserIds.includes(roomState.myUserId)
-                  ? 'Đã đồng ý bỏ phiếu (Bấm để hủy)'
+                  ? 'Đã đồng ý bỏ phiếu ngay'
                   : 'Tiến hành bỏ phiếu'}
               </span>
             </button>
@@ -507,7 +507,7 @@ export function GameActionCenter({
             onClick={() => onVote(null)}
             className="rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs text-slate-300 hover:bg-white/10"
           >
-            Bỏ phiếu trắng (Không treo cổ)
+            Bỏ phiếu trắng
           </button>
         </div>
       )}

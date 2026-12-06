@@ -91,9 +91,9 @@ export function RoomHeader({
             type="button"
             onClick={() => onOpenSettingsModal('timers')}
             className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/35 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-200 hover:bg-amber-500/20"
+            title={canEditRoles ? 'Chỉnh Role & Thời Gian' : 'Chỉnh Thời Gian'}
           >
             <Sliders className="h-3.5 w-3.5" />
-            <span>{canEditRoles ? 'Chỉnh Role & Giờ' : 'Chỉnh Thời Gian'}</span>
           </button>
         )}
 

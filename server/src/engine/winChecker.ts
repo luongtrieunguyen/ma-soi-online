@@ -145,7 +145,7 @@ export function checkWinCondition(
     return {
       hasWinner: true,
       winningFaction: 'NONE',
-      reason: 'Không còn ai sống sót trên bàn chơi — Ván đấu hòa!',
+      reason: 'Không còn ai sống sót trên bàn chơi - Ván đấu hòa!',
       winnerUserIds: [],
     };
   }

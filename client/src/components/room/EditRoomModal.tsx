@@ -73,7 +73,7 @@ export function EditRoomModal({
         <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
           <div className="flex items-center gap-2.5">
             <Sliders className="h-5 w-5 text-amber-400" />
-            <h3 className="text-base font-bold text-white">Cài đặt phòng & Bộ Role</h3>
+            <h3 className="text-base font-bold text-white">Cài đặt phòng</h3>
           </div>
           <button
             type="button"
@@ -95,7 +95,7 @@ export function EditRoomModal({
             }`}
           >
             <Clock className="h-3.5 w-3.5" />
-            <span>Thời gian & Mic (Chỉnh mọi lúc)</span>
+            <span>Thời gian</span>
           </button>
           <button
             type="button"
@@ -107,7 +107,7 @@ export function EditRoomModal({
                 : 'bg-white/5 text-slate-300 hover:bg-white/10'
             }`}
           >
-            Bộ Role & Luật {canEditRoles ? '' : '(Chỉ sửa ở Chờ / Tổng kết)'}
+            Bộ Role {canEditRoles ? '' : '(Chỉ sửa ở Chờ / Tổng kết)'}
           </button>
         </div>
 
@@ -126,7 +126,7 @@ export function EditRoomModal({
                       }
                       className="h-4 w-4 accent-emerald-500"
                     />
-                    <span>Mic vĩnh viễn (không tự tắt)</span>
+                    <span>Mic vĩnh viễn</span>
                   </label>
                 </div>
                 {!draft.micUnlimited && (
@@ -142,9 +142,9 @@ export function EditRoomModal({
                       }}
                       className="w-full rounded-xl border border-white/15 bg-slate-900 px-3 py-2 text-sm text-white outline-none"
                     />
-                    <p className="mt-1 text-[11px] text-slate-400">
+                    {/* <p className="mt-1 text-[11px] text-slate-400">
                       Cho phép nhập từ 5 đến tối đa 300 giây.
-                    </p>
+                    </p> */}
                   </div>
                 )}
               </div>
@@ -152,7 +152,7 @@ export function EditRoomModal({
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="rounded-xl border border-white/10 bg-slate-950/60 p-3">
                   <label className="mb-1 block text-xs text-slate-400">
-                    Thảo luận ban ngày (20–600s)
+                    Thảo luận ban ngày
                   </label>
                   <input
                     type="number"
@@ -170,7 +170,7 @@ export function EditRoomModal({
                 </div>
                 <div className="rounded-xl border border-white/10 bg-slate-950/60 p-3">
                   <label className="mb-1 block text-xs text-slate-400">
-                    Bỏ phiếu treo cổ (15–180s)
+                    Bỏ phiếu treo cổ
                   </label>
                   <input
                     type="number"
@@ -188,7 +188,7 @@ export function EditRoomModal({
                 </div>
                 <div className="rounded-xl border border-white/10 bg-slate-950/60 p-3">
                   <label className="mb-1 block text-xs text-slate-400">
-                    Thao tác ban đêm (10–120s)
+                    Thao tác ban đêm
                   </label>
                   <input
                     type="number"
@@ -206,7 +206,7 @@ export function EditRoomModal({
                 </div>
                 <div className="rounded-xl border border-white/10 bg-slate-950/60 p-3">
                   <label className="mb-1 block text-xs text-slate-400">
-                    Pha Phù Thủy (10–90s)
+                    Pha Phù Thủy
                   </label>
                   <input
                     type="number"
@@ -224,7 +224,7 @@ export function EditRoomModal({
                 </div>
                 <div className="rounded-xl border border-white/10 bg-slate-950/60 p-3">
                   <label className="mb-1 block text-xs text-slate-400">
-                    Bàn bạc tổng kết (15–300s)
+                    Bàn bạc tổng kết
                   </label>
                   <input
                     type="number"
@@ -281,7 +281,7 @@ export function EditRoomModal({
                       : 'border-white/10 bg-slate-950/50 text-slate-300'
                   }`}
                 >
-                  <div className="font-bold">Tự động + Host chơi</div>
+                  <div className="font-bold">Quản trò tự động</div>
                 </button>
                 <button
                   type="button"

@@ -28,6 +28,9 @@ export type AppSocket = Socket<
 
 export function registerSocketHandlers(io: AppSocketServer): void {
   roomManager.bindIO(io);
+  roomManager.setOnPlayerRemovedDuringMatch((room, removedUserId) => {
+    gameEngine.handlePlayerRemovedMidMatch(room, removedUserId);
+  });
   voiceController.bindIO(io);
 
   io.on('connection', (socket: AppSocket) => {

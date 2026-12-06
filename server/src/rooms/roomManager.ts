@@ -12,10 +12,23 @@ import { voiceController } from '../voice/voiceController';
 import type { InternalPlayerState, InternalRoomState } from './types';
 import { clampNumber, validateAndNormalizeRoomSettings } from './validation';
 
-const DISCONNECT_GRACE_MS = 90_000;
+const DISCONNECT_TIMEOUT_MS = 10_000;
 
 function generateShortRoomId(): string {
   return crypto.randomBytes(3).toString('hex').toUpperCase();
+}
+
+export function findNextAvailableSeat(room: InternalRoomState, excludeUserId?: string): number {
+  const usedSeats = new Set(
+    Array.from(room.players.values())
+      .filter((p) => !p.isSpectatorModerator && p.userId !== excludeUserId && p.seatNumber > 0)
+      .map((p) => p.seatNumber),
+  );
+  let nextSeat = 1;
+  while (usedSeats.has(nextSeat)) {
+    nextSeat += 1;
+  }
+  return nextSeat;
 }
 
 export function createInitialPlayerState(params: {
@@ -83,9 +96,17 @@ export class RoomManager {
   private rooms = new Map<string, InternalRoomState>();
   private userToRoom = new Map<string, string>();
   private io: Server<ClientToServerEvents, ServerToClientEvents> | null = null;
+  private onPlayerRemovedDuringMatch: ((room: InternalRoomState, removedUserId: string) => void) | null =
+    null;
 
   public bindIO(io: Server<ClientToServerEvents, ServerToClientEvents>): void {
     this.io = io;
+  }
+
+  public setOnPlayerRemovedDuringMatch(
+    handler: (room: InternalRoomState, removedUserId: string) => void,
+  ): void {
+    this.onPlayerRemovedDuringMatch = handler;
   }
 
   public getRoom(roomId: string): InternalRoomState | undefined {
@@ -208,15 +229,7 @@ export class RoomManager {
       return { ok: false, error: 'Phòng đã đủ người chơi.' };
     }
 
-    const usedSeats = new Set(
-      Array.from(room.players.values())
-        .filter((p) => !p.isSpectatorModerator)
-        .map((p) => p.seatNumber),
-    );
-    let nextSeat = 1;
-    while (usedSeats.has(nextSeat)) {
-      nextSeat += 1;
-    }
+    const nextSeat = findNextAvailableSeat(room);
 
     const player = createInitialPlayerState({
       user,
@@ -239,13 +252,17 @@ export class RoomManager {
   public leaveRoom(userId: string, roomId: string): void {
     const room = this.rooms.get(roomId);
     if (!room) {
-      this.userToRoom.delete(userId);
+      if (this.userToRoom.get(userId) === roomId) {
+        this.userToRoom.delete(userId);
+      }
       return;
     }
 
     const player = room.players.get(userId);
     if (!player) {
-      this.userToRoom.delete(userId);
+      if (this.userToRoom.get(userId) === roomId) {
+        this.userToRoom.delete(userId);
+      }
       return;
     }
 
@@ -253,7 +270,9 @@ export class RoomManager {
     if (player.micTimer) clearTimeout(player.micTimer);
 
     room.players.delete(userId);
-    this.userToRoom.delete(userId);
+    if (this.userToRoom.get(userId) === roomId) {
+      this.userToRoom.delete(userId);
+    }
 
     if (room.players.size === 0) {
       this.destroyRoom(room);
@@ -268,8 +287,22 @@ export class RoomManager {
     }
 
     room.skipSpeakingAgreedUserIds.delete(userId);
+
+    if (room.phase !== 'LOBBY' && room.phase !== 'GAME_OVER') {
+      this.onPlayerRemovedDuringMatch?.(room, userId);
+    }
+
     this.broadcastRoomState(room);
     this.broadcastLobbyUpdate();
+  }
+
+  public removeUserFromAllRooms(userId: string): void {
+    this.userToRoom.delete(userId);
+    for (const room of Array.from(this.rooms.values())) {
+      if (room.players.has(userId)) {
+        this.leaveRoom(userId, room.roomId);
+      }
+    }
   }
 
   public kickPlayer(
@@ -337,21 +370,19 @@ export class RoomManager {
           }
         }
 
-        if (room.phase === 'LOBBY') {
-          // Ở phòng chờ: cho 20s để F5 kịp quay lại trước khi xóa ghế
-          player.disconnectTimer = setTimeout(() => {
-            if (!player.isConnected) {
-              this.leaveRoom(player.userId, room.roomId);
-            }
-          }, 20_000);
-        } else {
-          // Trong trận: giữ ghế 90s để reconnect
-          player.disconnectTimer = setTimeout(() => {
-            if (!player.isConnected && room.phase === 'GAME_OVER') {
-              this.leaveRoom(player.userId, room.roomId);
-            }
-          }, DISCONNECT_GRACE_MS);
+        if (player.disconnectTimer) {
+          clearTimeout(player.disconnectTimer);
         }
+
+        // Mất kết nối quá 10 giây -> tự động off và out ra khỏi tất cả phòng
+        player.disconnectTimer = setTimeout(() => {
+          if (!player.isConnected) {
+            room.systemAnnouncements.push(
+              `🔌 ${player.displayName} mất kết nối quá 10 giây và đã bị đưa ra khỏi phòng.`,
+            );
+            this.removeUserFromAllRooms(player.userId);
+          }
+        }, DISCONNECT_TIMEOUT_MS);
 
         this.broadcastRoomState(room);
         return;
@@ -474,21 +505,27 @@ export class RoomManager {
           return { ok: false, error: validation.error ?? 'Cấu hình cập nhật không hợp lệ.' };
         }
 
-        const currentSeats = getPlayingSeatCount(room);
-        if (validation.normalizedSettings.maxPlayers < currentSeats) {
+        const wantSpectator = validation.normalizedSettings.hostMode === 'MANUAL_MODERATOR';
+        const hostAddsPlayingSeat = actor.isSpectatorModerator && !wantSpectator ? 1 : 0;
+        const requiredSeats = getPlayingSeatCount(room) + hostAddsPlayingSeat;
+
+        if (validation.normalizedSettings.maxPlayers < requiredSeats) {
           return {
             ok: false,
-            error: `Số người chơi (${validation.normalizedSettings.maxPlayers}) không thể nhỏ hơn số người hiện có trong phòng (${currentSeats}).`,
+            error: `Số người chơi (${validation.normalizedSettings.maxPlayers}) không đủ chỗ (cần ít nhất ${requiredSeats} ghế).`,
           };
         }
 
         room.settings = validation.normalizedSettings;
 
         if (room.phase === 'LOBBY') {
-          const wantSpectator = room.settings.hostMode === 'MANUAL_MODERATOR';
           actor.isSpectatorModerator = wantSpectator;
           actor.isAlive = !wantSpectator;
-          actor.seatNumber = wantSpectator ? 0 : Math.max(1, actor.seatNumber || 1);
+          if (wantSpectator) {
+            actor.seatNumber = 0;
+          } else if (actor.seatNumber <= 0) {
+            actor.seatNumber = findNextAvailableSeat(room, actor.userId);
+          }
         }
         room.systemAnnouncements.push('🃏 Quản trò đã cập nhật bộ Role / cài đặt phòng.');
       }

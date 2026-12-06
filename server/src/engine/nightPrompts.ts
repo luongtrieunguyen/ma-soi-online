@@ -28,7 +28,7 @@ export function buildDayPromptForPlayer(
       if (bullets <= 0 || room.phase !== 'DAY_SPEAKING') return null;
       return {
         roleId: 'gunner',
-        title: `Xạ Thủ — Bắn công khai (còn ${bullets} đạn)`,
+        title: `Xạ Thủ - Bắn công khai (còn ${bullets} đạn)`,
         instruction: 'Chọn 1 người chơi để bắn hạ ngay vào ban ngày (sẽ lộ danh tính Xạ Thủ).',
         actionKind: 'select_target',
         chargesLeft: bullets,
@@ -40,7 +40,7 @@ export function buildDayPromptForPlayer(
       if (player.isRevealedPublicly) return null;
       return {
         roleId: 'mayor',
-        title: 'Thị Trưởng — Lật Thân Phận',
+        title: 'Thị Trưởng - Lật Thân Phận',
         instruction: 'Công khai vai trò Thị Trưởng để nhận 2 phiếu bầu mỗi ngày từ giờ về sau.',
         actionKind: 'activate_self',
         chargesLeft: 1,
@@ -53,7 +53,7 @@ export function buildDayPromptForPlayer(
       if (left <= 0) return null;
       return {
         roleId: 'flower_child',
-        title: 'Hoa Bé Con — Bảo Vệ Khỏi Treo Cổ',
+        title: 'Hoa Bé Con - Bảo Vệ Khỏi Treo Cổ',
         instruction: 'Chọn 1 người chơi để bảo vệ miễn nhiễm bị treo cổ trong ngày hôm nay.',
         actionKind: 'select_target',
         chargesLeft: left,
@@ -69,8 +69,8 @@ export function buildDayPromptForPlayer(
         roleId: player.roleId,
         title:
           player.roleId === 'pacifist'
-            ? 'Người Yêu Hòa Bình — Hủy Treo Cổ'
-            : 'Sói Hòa Bình — Hủy Treo Cổ',
+            ? 'Người Yêu Hòa Bình - Hủy Treo Cổ'
+            : 'Sói Hòa Bình - Hủy Treo Cổ',
         instruction: 'Kích hoạt 1 lần để hủy bỏ phiên bỏ phiếu treo cổ ngày hôm nay.',
         actionKind: 'activate_self',
         chargesLeft: left,
@@ -83,7 +83,7 @@ export function buildDayPromptForPlayer(
       if (left <= 0 || room.silverPowderTonight) return null;
       return {
         roleId: 'blacksmith',
-        title: 'Thợ Rèn — Rải Bột Bạc',
+        title: 'Thợ Rèn - Rải Bột Bạc',
         instruction: 'Kích hoạt để ngăn bầy Ma Sói cắn người vào đêm kế tiếp.',
         actionKind: 'activate_self',
         chargesLeft: left,
@@ -96,7 +96,7 @@ export function buildDayPromptForPlayer(
       if (left <= 0 || room.phase !== 'DAY_VOTING' || room.shadowVoteActiveToday) return null;
       return {
         roleId: 'shadow_wolf',
-        title: 'Sói Hắc Ám — Bóng Tối Thao Túng',
+        title: 'Sói Hắc Ám - Bóng Tối Thao Túng',
         instruction: 'Kích hoạt để nhân đôi sức mạnh phiếu bầu của các Ma Sói trong ngày hôm nay.',
         actionKind: 'activate_self',
         chargesLeft: left,
@@ -135,7 +135,7 @@ export function buildNightPromptForPlayer(
       const allowSelf = Boolean(room.settings.roleRules.cupid_self_couple);
       return {
         roleId: 'cupid',
-        title: 'Thần Tình Yêu — Ghép Đôi',
+        title: 'Thần Tình Yêu - Ghép Đôi',
         instruction: 'Chọn 2 người chơi để ghép thành Cặp Đôi sinh tử.',
         actionType: 'select_two',
         validTargetIds: allowSelf ? allAliveIds : otherAliveIds,
@@ -149,7 +149,7 @@ export function buildNightPromptForPlayer(
     ) {
       return {
         roleId: 'cursed_wolf',
-        title: 'Bán Sói — Chọn Phe',
+        title: 'Bán Sói - Chọn Phe',
         instruction: 'Chọn đứng về Phe Dân Làng hoặc Phe Ma Sói trong trận này.',
         actionType: 'choose_faction',
         validTargetIds: [],
@@ -160,7 +160,7 @@ export function buildNightPromptForPlayer(
     if (player.roleId === 'robber') {
       return {
         roleId: 'robber',
-        title: 'Ăn Trộm — Hoán Đổi Vai Trò',
+        title: 'Ăn Trộm - Hoán Đổi Vai Trò',
         instruction: 'Chọn 1 người chơi để tráo vai trò (hoặc bỏ qua để giữ nguyên).',
         actionType: 'select_one',
         validTargetIds: otherAliveIds,
@@ -188,7 +188,7 @@ export function buildNightPromptForPlayer(
       if (player.roleId === 'white_wolf' && room.dayNumber >= 2 && room.dayNumber % 2 === 0) {
         return {
           roleId: 'white_wolf',
-          title: 'Người Sói Trắng — Săn Sói (Đêm Chẵn)',
+          title: 'Người Sói Trắng - Săn Sói (Đêm Chẵn)',
           instruction: 'Chọn cắn người cùng bầy hoặc ăn thịt riêng 1 con Sói khác.',
           actionType: 'wolf_vote',
           validTargetIds: Array.from(new Set([...nonWolfIds, ...fellowWolfIds])),
@@ -200,7 +200,7 @@ export function buildNightPromptForPlayer(
       if (player.roleId === 'wolf_seer') {
         return {
           roleId: 'wolf_seer',
-          title: 'Sói Tiên Tri — Soi Vai Trò',
+          title: 'Sói Tiên Tri - Soi Vai Trò',
           instruction: 'Chọn 1 người chơi ngoài bầy để soi vai trò thật (hoặc cùng Sói cắn người).',
           actionType: 'select_one',
           validTargetIds: nonWolfIds,
@@ -216,7 +216,7 @@ export function buildNightPromptForPlayer(
       if (player.roleId === 'guardian_wolf' && fellowWolfIds.length > 0) {
         return {
           roleId: 'guardian_wolf',
-          title: 'Sói Hộ Vệ — Bảo Vệ Đồng Bọn',
+          title: 'Sói Hộ Vệ - Bảo Vệ Đồng Bọn',
           instruction: 'Bảo vệ 1 con Sói khác khỏi đòn tấn công ban đêm hoặc vote cắn cùng bầy.',
           actionType: 'select_one',
           validTargetIds: otherAliveIds,
@@ -288,8 +288,8 @@ export function buildNightPromptForPlayer(
       return {
         roleId: player.roleId,
         title: room.wolfDoubleKillTonight
-          ? 'Bầy Ma Sói — Sói Con Báo Thù (Cắn tối đa 2)'
-          : 'Bầy Ma Sói — Hành Động Ban Đêm',
+          ? 'Bầy Ma Sói - Sói Con Báo Thù (Cắn tối đa 2)'
+          : 'Bầy Ma Sói - Hành Động Ban Đêm',
         instruction:
           specialWolfModes.length > 1
             ? 'Chọn chế độ hành động và mục tiêu ban đêm.'
@@ -313,7 +313,7 @@ export function buildNightPromptForPlayer(
       case 'seer':
         return {
           roleId: 'seer',
-          title: 'Tiên Tri — Soi Thân Phận',
+          title: 'Tiên Tri - Soi Thân Phận',
           instruction: 'Chọn 1 người chơi để kiểm tra phe/vai trò của họ.',
           actionType: 'select_one',
           validTargetIds: otherAliveIds,
@@ -323,7 +323,7 @@ export function buildNightPromptForPlayer(
       case 'fortune_teller':
         return {
           roleId: 'fortune_teller',
-          title: 'Thầy Bói — Soi Hào Quang',
+          title: 'Thầy Bói - Soi Hào Quang',
           instruction: 'Chọn 1 người chơi để xem hào quang Thiện / Ác / Không rõ.',
           actionType: 'select_one',
           validTargetIds: otherAliveIds,
@@ -333,7 +333,7 @@ export function buildNightPromptForPlayer(
       case 'sheriff':
         return {
           roleId: 'sheriff',
-          title: 'Cảnh Sát Trưởng — Theo Dõi',
+          title: 'Cảnh Sát Trưởng - Theo Dõi',
           instruction: 'Chọn 1 người chơi để kiểm tra dấu vết tấn công khả nghi.',
           actionType: 'select_one',
           validTargetIds: otherAliveIds,
@@ -343,7 +343,7 @@ export function buildNightPromptForPlayer(
       case 'detective':
         return {
           roleId: 'detective',
-          title: 'Thám Tử — So Sánh 2 Người',
+          title: 'Thám Tử - So Sánh 2 Người',
           instruction: 'Chọn 2 người chơi để biết họ cùng phe hay khác phe.',
           actionType: 'select_two',
           validTargetIds: allAliveIds,
@@ -362,7 +362,7 @@ export function buildNightPromptForPlayer(
           .map((p) => p.userId);
         return {
           roleId: 'bodyguard',
-          title: 'Bảo Vệ — Che Chở Đêm Nay',
+          title: 'Bảo Vệ - Che Chở Đêm Nay',
           instruction: 'Chọn 1 người chơi để bảo vệ khỏi bị Sói cắn đêm nay.',
           actionType: 'select_one',
           validTargetIds: validIds,
@@ -373,7 +373,7 @@ export function buildNightPromptForPlayer(
       case 'doctor':
         return {
           roleId: 'doctor',
-          title: 'Bác Sĩ — Cứu Chữa',
+          title: 'Bác Sĩ - Cứu Chữa',
           instruction: 'Chọn 1 người chơi để cứu chữa khỏi bị Sói cắn đêm nay.',
           actionType: 'select_one',
           validTargetIds: allAliveIds,
@@ -385,7 +385,7 @@ export function buildNightPromptForPlayer(
         if (left <= 0) return null;
         return {
           roleId: 'night_watchman',
-          title: `Người Gác Đêm — Bảo Vệ (còn ${left})`,
+          title: `Người Gác Đêm - Bảo Vệ (còn ${left})`,
           instruction: 'Chọn 1 người chơi để canh gác bảo vệ đêm nay.',
           actionType: 'select_one',
           validTargetIds: allAliveIds,
@@ -398,7 +398,7 @@ export function buildNightPromptForPlayer(
         if (left <= 0) return null;
         return {
           roleId: 'butcher',
-          title: `Đồ Tể — Phát Thịt Cứu Người (còn ${left})`,
+          title: `Đồ Tể - Phát Thịt Cứu Người (còn ${left})`,
           instruction: 'Chọn 1 người chơi để đánh lạc hướng bầy Sói.',
           actionType: 'select_one',
           validTargetIds: allAliveIds,
@@ -409,7 +409,7 @@ export function buildNightPromptForPlayer(
       case 'beast_hunter':
         return {
           roleId: 'beast_hunter',
-          title: 'Thợ Săn Quái Thú — Đặt Bẫy',
+          title: 'Thợ Săn Quái Thú - Đặt Bẫy',
           instruction: 'Chọn 1 ngôi nhà để đặt bẫy; nếu Sói cắn nhà này, con Sói yếu nhất sẽ chết.',
           actionType: 'select_one',
           validTargetIds: allAliveIds,
@@ -421,7 +421,7 @@ export function buildNightPromptForPlayer(
         if (left <= 0) return null;
         return {
           roleId: 'priest',
-          title: 'Thầy Tu — Nước Thánh (1 lần)',
+          title: 'Thầy Tu - Nước Thánh (1 lần)',
           instruction: 'Ném nước thánh: trúng Sói thì Sói chết, trúng Dân thì bạn hy sinh (hoặc bỏ qua).',
           actionType: 'select_one',
           validTargetIds: otherAliveIds,
@@ -441,7 +441,7 @@ export function buildNightPromptForPlayer(
         if (left <= 0 || deadVillagers.length === 0) return null;
         return {
           roleId: 'medium',
-          title: 'Thầy Đồng — Hồi Sinh (1 lần)',
+          title: 'Thầy Đồng - Hồi Sinh (1 lần)',
           instruction: 'Chọn 1 người Phe Dân đã chết để hồi sinh (hoặc bỏ qua).',
           actionType: 'select_one',
           validTargetIds: deadVillagers,
@@ -457,7 +457,7 @@ export function buildNightPromptForPlayer(
         const execLeft = player.roleCharges.execute ?? 0;
         return {
           roleId: 'jailer',
-          title: 'Quản Ngục — Tống Giam & Thẩm Vấn',
+          title: 'Quản Ngục - Tống Giam & Thẩm Vấn',
           instruction: 'Chọn 1 người để giam giữ ban đêm (và mở chat 1vs1 ẩn danh).',
           actionType: 'select_one',
           validTargetIds: otherAliveIds,
@@ -474,7 +474,7 @@ export function buildNightPromptForPlayer(
       case 'grumpy_grandma':
         return {
           roleId: 'grumpy_grandma',
-          title: 'Bà Già Khó Tính — Khóa Mõm',
+          title: 'Bà Già Khó Tính - Khóa Mõm',
           instruction: 'Chọn 1 người chơi khiến họ không thể bật mic/chat/vote vào ngày mai.',
           actionType: 'select_one',
           validTargetIds: otherAliveIds,
@@ -484,7 +484,7 @@ export function buildNightPromptForPlayer(
       case 'prostitute':
         return {
           roleId: 'prostitute',
-          title: 'Kỹ Nữ — Ngủ Nhờ',
+          title: 'Kỹ Nữ - Ngủ Nhờ',
           instruction: 'Chọn 1 ngôi nhà để ngủ nhờ đêm nay (tránh bị Sói cắn nhà mình, nhưng cẩn thận nhà Sói!).',
           actionType: 'select_one',
           validTargetIds: otherAliveIds,
@@ -498,10 +498,10 @@ export function buildNightPromptForPlayer(
           roleId: player.roleId,
           title:
             player.roleId === 'loudmouth'
-              ? 'Cậu Bé Miệng Bự — Đánh Dấu Lật Bài'
+              ? 'Cậu Bé Miệng Bự - Đánh Dấu Lật Bài'
               : player.roleId === 'avenger'
-                ? 'Kẻ Báo Thù — Đánh Dấu Kéo Theo'
-                : 'Người Khai Mệnh — Chọn Mục Tiêu',
+                ? 'Kẻ Báo Thù - Đánh Dấu Kéo Theo'
+                : 'Người Khai Mệnh - Chọn Mục Tiêu',
           instruction: 'Chọn 1 người chơi để kích hoạt hiệu ứng khi bạn ngã xuống.',
           actionType: 'select_one',
           validTargetIds: otherAliveIds,
@@ -511,7 +511,7 @@ export function buildNightPromptForPlayer(
       case 'santa':
         return {
           roleId: 'santa',
-          title: 'Ông Già Noel — Tặng Quà',
+          title: 'Ông Già Noel - Tặng Quà',
           instruction: 'Chọn 1 người để kiểm tra Thiện/Ác và tặng quà bảo vệ nếu là người tốt.',
           actionType: 'select_one',
           validTargetIds: otherAliveIds,
@@ -522,7 +522,7 @@ export function buildNightPromptForPlayer(
         if (room.dayNumber < 2) return null;
         return {
           roleId: 'little_girl',
-          title: 'Cô Bé — Hé Mắt Nhìn Sói',
+          title: 'Cô Bé - Hé Mắt Nhìn Sói',
           instruction: 'Bạn có thể nghe lén kênh chat Sói đêm nay (cẩn thận bị phát hiện).',
           actionType: 'select_one',
           validTargetIds: [],
@@ -540,7 +540,7 @@ export function buildNightPromptForPlayer(
           .map((p) => p.userId);
         return {
           roleId: 'pied_piper',
-          title: 'Kẻ Thổi Sáo — Thôi Miên',
+          title: 'Kẻ Thổi Sáo - Thôi Miên',
           instruction: 'Chọn tối đa 2 người chơi chưa bị thôi miên để ru ngủ đêm nay.',
           actionType: unhypnotizedIds.length >= 2 ? 'select_two' : 'select_one',
           validTargetIds: unhypnotizedIds,
@@ -551,7 +551,7 @@ export function buildNightPromptForPlayer(
       case 'serial_killer':
         return {
           roleId: 'serial_killer',
-          title: 'Sát Nhân Hàng Loạt — Đoạt Mạng',
+          title: 'Sát Nhân Hàng Loạt - Đoạt Mạng',
           instruction: 'Chọn 1 người chơi để sát hại trong đêm nay.',
           actionType: 'select_one',
           validTargetIds: otherAliveIds,
@@ -565,7 +565,7 @@ export function buildNightPromptForPlayer(
         const hasDoused = alivePlayers.some((p) => p.dousedByArsonist);
         return {
           roleId: 'arsonist',
-          title: 'Kẻ Phóng Hỏa — Xăng & Lửa',
+          title: 'Kẻ Phóng Hỏa - Xăng & Lửa',
           instruction: 'Tẩm xăng vào tối đa 2 nhà hoặc châm lửa thiêu rụi mọi nhà đã tẩm xăng.',
           actionType: 'select_two',
           validTargetIds: undousedIds,
@@ -582,7 +582,7 @@ export function buildNightPromptForPlayer(
       case 'bomber':
         return {
           roleId: 'bomber',
-          title: 'Kẻ Đặt Bom — Cài Bom Hẹn Giờ',
+          title: 'Kẻ Đặt Bom - Cài Bom Hẹn Giờ',
           instruction: 'Chọn 1 người chơi để gài bom (bom sẽ phát nổ vào đêm tiếp theo).',
           actionType: 'select_one',
           validTargetIds: otherAliveIds,
@@ -608,7 +608,7 @@ export function buildNightPromptForPlayer(
       case 'hacker':
         return {
           roleId: 'hacker',
-          title: 'Tin Tặc — Xâm Nhập Hệ Thống',
+          title: 'Tin Tặc - Xâm Nhập Hệ Thống',
           instruction: 'Chọn 1 người để gây nhiễu hôm nay và khiến họ gục ngã vào đêm sau.',
           actionType: 'select_one',
           validTargetIds: otherAliveIds,
@@ -621,7 +621,7 @@ export function buildNightPromptForPlayer(
           .map((p) => p.userId);
         return {
           roleId: 'zombie',
-          title: 'Xác Sống — Lây Nhiễm',
+          title: 'Xác Sống - Lây Nhiễm',
           instruction: 'Chọn 1 người chơi để cắn lây nhiễm thành Xác Sống.',
           actionType: 'select_one',
           validTargetIds: nonZombies,
@@ -635,7 +635,7 @@ export function buildNightPromptForPlayer(
           .map((p) => p.userId);
         return {
           roleId: 'cult_leader',
-          title: 'Giáo Chủ — Chiêu Mộ Tín Đồ',
+          title: 'Giáo Chủ - Chiêu Mộ Tín Đồ',
           instruction: 'Chọn 1 người để cải đạo vào giáo phái (cẩn thận nếu chọn trúng Ma Sói!).',
           actionType: 'select_one',
           validTargetIds: nonCult,
@@ -649,7 +649,7 @@ export function buildNightPromptForPlayer(
           .map((p) => p.userId);
         return {
           roleId: 'bandit',
-          title: 'Côn Đồ — Chiêu Mộ & Thanh Trừng',
+          title: 'Côn Đồ - Chiêu Mộ & Thanh Trừng',
           instruction: 'Chiêu mộ đồng phạm hoặc ra tay giết người.',
           actionType: 'select_one',
           validTargetIds: nonBandit,
@@ -665,7 +665,7 @@ export function buildNightPromptForPlayer(
         const hasIllusioned = alivePlayers.some((p) => p.illusionedByIllusionist);
         return {
           roleId: 'illusionist',
-          title: 'Sát Nhân Ảnh Thuật — Ảo Ảnh',
+          title: 'Sát Nhân Ảnh Thuật - Ảo Ảnh',
           instruction: 'Đặt ảo ảnh lên 1 người hoặc kích sát toàn bộ người đang dính ảo ảnh.',
           actionType: 'select_one',
           validTargetIds: alivePlayers
@@ -688,7 +688,7 @@ export function buildNightPromptForPlayer(
         if (deadIds.length === 0) return null;
         return {
           roleId: 'shapeshifter_wolf',
-          title: 'Người Sói Hóa Hình — Sao Chép Xác',
+          title: 'Người Sói Hóa Hình - Sao Chép Xác',
           instruction: 'Chọn 1 người đã chết để giả dạng danh tính của họ.',
           actionType: 'select_one',
           validTargetIds: deadIds,
@@ -712,7 +712,7 @@ export function buildNightPromptForPlayer(
 
     return {
       roleId: 'witch',
-      title: 'Phù Thủy — Bình Cứu & Bình Độc',
+      title: 'Phù Thủy - Bình Cứu & Bình Độc',
       instruction:
         'Quyết định dùng Bình Cứu nạn nhân bị Sói cắn hoặc Bình Độc tiêu diệt 1 người chơi.',
       actionType: 'witch_decision',
@@ -733,7 +733,7 @@ export function buildNightPromptForPlayer(
   if (room.phase === 'HUNTER_SHOT' && room.pendingHunterUserId === player.userId) {
     return {
       roleId: 'hunter',
-      title: 'Thợ Săn — Phát Bắn Cuối Cùng',
+      title: 'Thợ Săn - Phát Bắn Cuối Cùng',
       instruction: 'Bạn vừa ngã xuống! Chọn 1 người chơi còn sống để bắn kéo theo.',
       actionType: 'select_one',
       validTargetIds: otherAliveIds,
