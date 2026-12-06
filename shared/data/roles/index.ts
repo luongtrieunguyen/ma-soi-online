@@ -28,7 +28,7 @@ export const FACTION_GROUPS: FactionGroupMeta[] = [
   },
   {
     id: 'lovers',
-    title: '👫 Phe Cặp Đôi (Lovers)',
+    title: '👫 Phe Cặp Đôi',
     badge: 'Cặp đôi',
     description: 'Gắn kết sinh tử bởi Thần Tình Yêu; nếu khác phe sẽ thành phe riêng.',
     accentColor: '#ec4899',
@@ -42,7 +42,7 @@ export const FACTION_GROUPS: FactionGroupMeta[] = [
   },
   {
     id: 'special_random',
-    title: '🌀 Phe Không Phân Loại / Đặc Biệt',
+    title: '🌀 Phe Đặc Biệt',
     badge: 'Ngẫu nhiên',
     description: 'Các ô thẻ Random (RRV, RSV, RWW, RVT, RK) tự trộn role khi bắt đầu.',
     accentColor: '#10b981',
@@ -154,7 +154,7 @@ export const ROOM_PRESETS: RoomPreset[] = [
   },
   {
     id: 'chaos_12',
-    label: 'Hỗn chiến 12 người (Có Solo & Random)',
+    label: 'Hỗn chiến 12 người',
     playerCount: 12,
     description: 'Có Sói Đầu Đàn, Quản Ngục, Kẻ Thổi Sáo/Thằng Ngố và các ô Random.',
     roleCounts: {

@@ -192,7 +192,7 @@ export function LobbyPage({
                           <span className="rounded-full bg-indigo-500/15 px-2.5 py-0.5 font-medium text-indigo-300">
                             {room.hostMode === 'MANUAL_MODERATOR'
                               ? 'Quản trò đứng ngoài'
-                              : 'Tự động + Host chơi'}
+                              : 'Quản trò tự động'}
                           </span>
                           <span
                             className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-medium ${

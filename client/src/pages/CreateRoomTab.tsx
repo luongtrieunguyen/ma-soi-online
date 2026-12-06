@@ -69,9 +69,9 @@ export function CreateRoomTab({ onCreateRoom, creating, error }: CreateRoomTabPr
                   }}
                   className="w-full rounded-xl border border-white/15 bg-slate-900 px-3 py-2 text-sm text-white outline-none focus:border-indigo-400"
                 />
-                <p className="mt-1 text-[11px] text-slate-400">
+                {/* <p className="mt-1 text-[11px] text-slate-400">
                   Giới hạn từ 5 đến tối đa 300 giây (hoặc bật Mic vĩnh viễn ở trên).
-                </p>
+                </p> */}
               </div>
             )}
           </div>
@@ -88,7 +88,7 @@ export function CreateRoomTab({ onCreateRoom, creating, error }: CreateRoomTabPr
                     : 'border-white/10 bg-slate-950/50 text-slate-300 hover:border-white/25'
                 }`}
               >
-                <div className="text-xs font-bold">Tự động + Host chơi</div>
+                <div className="text-xs font-bold">Quản trò tự động</div>
                 <div className="mt-1 text-[11px] text-slate-400">
                   Hệ thống tự đếm giờ; Chủ phòng được phát bài chơi cùng mọi người.
                 </div>
@@ -210,7 +210,7 @@ export function CreateRoomTab({ onCreateRoom, creating, error }: CreateRoomTabPr
       <div className="space-y-4 lg:col-span-7">
         <div className="rounded-2xl border border-white/10 bg-slate-900/75 p-5 space-y-4">
           <div>
-            <h2 className="text-base font-bold text-white">2. Chọn bộ Vai Trò (6 Phe Lens Xoắn)</h2>
+            <h2 className="text-base font-bold text-white">2. Chọn bộ Vai Trò</h2>
             <p className="text-xs text-slate-400">
               Bấm vào <span className="text-indigo-300">(i)</span> để xem mô tả chi tiết từng nhân vật.
             </p>
