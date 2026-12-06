@@ -11,6 +11,7 @@ export const VILLAGER_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Nhân vật cơ bản nhất của Phe Dân Làng. Ban đêm ngủ yên, ban ngày lắng nghe, quan sát lập luận của mọi người để tìm ra Ma Sói và bỏ phiếu treo cổ.',
     imagePath: '/images/roles/villager.png',
+    useCustomImage: true,
     balanceScore: 1,
     implementationTier: 'core_wave_1',
     nightStage: 'none',
