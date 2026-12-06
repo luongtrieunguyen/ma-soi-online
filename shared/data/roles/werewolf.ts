@@ -11,6 +11,7 @@ export const WEREWOLF_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Thành viên nòng cốt của Phe Ma Sói. Ban đêm thấy mặt đồng bọn, có kênh chat riêng và cùng bỏ phiếu cắn chết 1 người chơi. Ban ngày phải giả dạng làm Dân làng vô tội.',
     imagePath: '/images/roles/werewolf.png',
+    useCustomImage: true,
     balanceScore: -8,
     implementationTier: 'core_wave_1',
     nightStage: 'attack_kill',
