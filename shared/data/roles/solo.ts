@@ -2,15 +2,16 @@ import type { RoleDefinition } from '../../types/role';
 
 export const SOLO_ROLES: RoleDefinition[] = [
   {
-    id: 'white_wolf',
-    name: 'Người Sói Trắng',
-    englishName: 'White Werewolf',
+    id: 'lone_wolf',
+    name: 'Sói Cô Độc',
+    englishName: 'Lone Wolf',
     factionGroup: 'solo',
     baseWinFaction: 'SOLO',
     shortDesc: 'Ngủ cùng Sói nhưng cứ 2 đêm được giết thêm 1 Sói; thắng khi sống sót một mình.',
     detailedDesc:
-      'Ban đêm thức dậy và đi cắn người cùng bầy Sói bình thường. Tuy nhiên ở mỗi đêm chẵn (đêm 2, 4, 6...), Sói Trắng được thức dậy riêng để cắn chết 1 con Sói khác. Thắng độc lập nếu là người duy nhất còn sống cuối trận.',
-    imagePath: '/images/roles/white_wolf.png',
+      'Ban đêm thức dậy và đi cắn người cùng bầy Sói bình thường. Tuy nhiên ở mỗi đêm chẵn (đêm 2, 4, 6...), Sói Cô Độc được thức dậy riêng để cắn chết 1 con Sói khác. Thắng độc lập nếu là người duy nhất còn sống cuối trận.',
+    imagePath: '/images/roles/lone_wolf.png',
+    useCustomImage: true,
     balanceScore: -5,
     implementationTier: 'core_wave_1',
     nightStage: 'attack_kill',
@@ -35,8 +36,8 @@ export const SOLO_ROLES: RoleDefinition[] = [
   },
   {
     id: 'fool',
-    name: 'Thằng Ngố / Kẻ Chán Đời',
-    englishName: 'Fool / Jester',
+    name: 'Kẻ Chán Đời',
+    englishName: 'Jester',
     factionGroup: 'solo',
     baseWinFaction: 'SOLO',
     shortDesc: 'Thắng ngay lập tức nếu lừa được cả làng bỏ phiếu treo cổ mình.',

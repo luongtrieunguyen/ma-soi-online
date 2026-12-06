@@ -8,7 +8,7 @@ export type DeathCause =
   | 'witch_poison'
   | 'hunter_shot'
   | 'lynch'
-  | 'white_wolf'
+  | 'lone_wolf'
   | 'lover_suicide'
   | 'jailer_execute'
   | 'priest_water'

@@ -3,7 +3,7 @@ import type { RoleDefinition } from '../../types/role';
 export const THIRD_PARTY_AND_LOVERS_ROLES: RoleDefinition[] = [
   {
     id: 'lovers_duo',
-    name: 'Cặp Đôi (Lovers)',
+    name: 'Cặp Đôi',
     englishName: 'The Lovers',
     factionGroup: 'lovers',
     baseWinFaction: 'LOVERS',
@@ -19,7 +19,7 @@ export const THIRD_PARTY_AND_LOVERS_ROLES: RoleDefinition[] = [
   },
   {
     id: 'third_party_rebel',
-    name: 'Kẻ Phản Loạn / Phe Thứ Ba',
+    name: 'Kẻ Phản Loạn',
     englishName: 'Third Party Agent',
     factionGroup: 'third_party',
     baseWinFaction: 'SOLO',
@@ -42,7 +42,7 @@ export const RANDOM_SLOT_ROLES: RoleDefinition[] = [
     baseWinFaction: 'VILLAGER',
     shortDesc: 'Tự động bốc ngẫu nhiên 1 vai trò Dân hỗ trợ/thường khi vào trận.',
     detailedDesc:
-      'Ô bài ngẫu nhiên giúp ván đấu khó đoán hơn: khi bắt đầu, hệ thống tự chọn ngẫu nhiên 1 nhân vật thuộc nhóm Dân Làng Thường/Hỗ Trợ (Dân, Bảo vệ, Bác sĩ, Bà già khó tính, Hoa bé con...).',
+      'Ô bài ngẫu nhiên giúp ván đấu khó đoán hơn: khi bắt đầu, hệ thống tự chọn ngẫu nhiên 1 nhân vật thuộc nhóm Dân Làng Thường/Hỗ Trợ (Dân, Bảo vệ, Bác sĩ, Pháp Sư Câm, Hoa bé con...).',
     imagePath: '/images/roles/rrv.png',
     balanceScore: 2,
     implementationTier: 'random_slot',
@@ -102,7 +102,7 @@ export const RANDOM_SLOT_ROLES: RoleDefinition[] = [
     baseWinFaction: 'SOLO',
     shortDesc: 'Tự động bốc ngẫu nhiên 1 vai trò Sát Thủ Phe Solo.',
     detailedDesc:
-      'Ô bài ngẫu nhiên chọn 1 nhân vật sát thủ độc lập Phe Solo (Sói Trắng, Sát Nhân Hàng Loạt, Kẻ Phóng Hỏa, Kẻ Đặt Bom, Tin Tặc, Xác Sống...).',
+      'Ô bài ngẫu nhiên chọn 1 nhân vật sát thủ độc lập Phe Solo (Sói Cô Độc, Sát Nhân Hàng Loạt, Kẻ Phóng Hỏa, Kẻ Đặt Bom, Tin Tặc, Xác Sống...).',
     imagePath: '/images/roles/rk.png',
     balanceScore: -5,
     implementationTier: 'random_slot',

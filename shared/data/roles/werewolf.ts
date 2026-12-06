@@ -3,7 +3,7 @@ import type { RoleDefinition } from '../../types/role';
 export const WEREWOLF_ROLES: RoleDefinition[] = [
   {
     id: 'werewolf',
-    name: 'Ma Sói Thường',
+    name: 'Ma Sói',
     englishName: 'Werewolf',
     factionGroup: 'werewolf',
     baseWinFaction: 'WEREWOLF',
@@ -54,8 +54,8 @@ export const WEREWOLF_ROLES: RoleDefinition[] = [
   },
   {
     id: 'cursed_wolf',
-    name: 'Sói Nguyền / Bán Sói',
-    englishName: 'Cursed / Wolf-Dog',
+    name: 'Bán Sói',
+    englishName: 'Wolf-Dog',
     factionGroup: 'werewolf',
     baseWinFaction: 'VILLAGER',
     shortDesc: 'Ban đầu mang thân phận Dân; bị Sói cắn sẽ hóa Sói (hoặc chọn phe Đêm 1).',
@@ -71,7 +71,7 @@ export const WEREWOLF_ROLES: RoleDefinition[] = [
   {
     id: 'hidden_wolf',
     name: 'Sói Ẩn Mình',
-    englishName: 'Stealth / Hidden Wolf',
+    englishName: 'Hidden Wolf',
     factionGroup: 'werewolf',
     baseWinFaction: 'WEREWOLF',
     shortDesc: 'Có khả năng ngụy trang tránh bị Tiên Tri soi ra Sói.',

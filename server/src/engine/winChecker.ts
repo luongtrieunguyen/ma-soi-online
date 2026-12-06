@@ -11,7 +11,7 @@ export type WinCheckResult =
     };
 
 const SOLO_KILLER_ROLES = new Set([
-  'white_wolf',
+  'lone_wolf',
   'serial_killer',
   'arsonist',
   'bomber',
@@ -127,7 +127,7 @@ export function checkWinCondition(
     }
   }
 
-  // 5. Một Sát Thủ Solo / Sói Trắng sống sót duy nhất cuối cùng
+  // 5. Một Sát Thủ Solo / Sói Cô Độc sống sót duy nhất cuối cùng
   if (alivePlayers.length === 1) {
     const sole = alivePlayers[0]!;
     if (sole.roleId && SOLO_KILLER_ROLES.has(sole.roleId)) {
@@ -152,10 +152,10 @@ export function checkWinCondition(
 
   // 7. So sánh Phe Sói vs Phe Dân & Thế lực Solo đang sống
   const aliveWolves = alivePlayers.filter(
-    (p) => p.effectiveFaction === 'WEREWOLF' || p.roleId === 'white_wolf',
+    (p) => p.effectiveFaction === 'WEREWOLF' || p.roleId === 'lone_wolf',
   );
   const aliveNonWolves = alivePlayers.filter(
-    (p) => p.effectiveFaction !== 'WEREWOLF' && p.roleId !== 'white_wolf',
+    (p) => p.effectiveFaction !== 'WEREWOLF' && p.roleId !== 'lone_wolf',
   );
   const aliveSoloThreats = alivePlayers.filter(
     (p) => p.roleId && SOLO_KILLER_ROLES.has(p.roleId),

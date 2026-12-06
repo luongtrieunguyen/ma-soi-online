@@ -27,6 +27,7 @@ export const VILLAGER_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Quân bài chủ lực của Phe Dân Làng. Mỗi đêm được chọn 1 người chơi bất kỳ để kiểm tra họ thuộc phe Thiện, Ác hay Độc lập (hoặc xem chính xác lá bài tùy cài đặt của Quản trò).',
     imagePath: '/images/roles/seer.png',
+    useCustomImage: true,
     balanceScore: 6,
     implementationTier: 'core_wave_1',
     nightStage: 'info_protect',
@@ -43,6 +44,7 @@ export const VILLAGER_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Mỗi đêm chọn 1 người chơi (có thể tự bảo vệ mình nếu Quản trò cho phép) để che chở khỏi đòn tấn công của Ma Sói. Theo luật mặc định không được bảo vệ cùng 1 người 2 đêm liên tiếp.',
     imagePath: '/images/roles/bodyguard.png',
+    useCustomImage: true,
     balanceScore: 3,
     implementationTier: 'core_wave_1',
     nightStage: 'info_protect',
@@ -59,6 +61,7 @@ export const VILLAGER_ROLES: RoleDefinition[] = [
     detailedDesc:
       'Sở hữu 2 bình thuốc quyền năng dùng 1 lần duy nhất mỗi ván: Bình Cứu giúp hồi sinh nạn nhân vừa bị Sói cắn trong đêm; Bình Độc tiêu diệt bất kỳ ai Phù Thủy nghi ngờ vào ban đêm.',
     imagePath: '/images/roles/witch.png',
+    useCustomImage: true,
     balanceScore: 4,
     implementationTier: 'core_wave_1',
     nightStage: 'late_witch',
@@ -241,7 +244,7 @@ export const VILLAGER_ROLES: RoleDefinition[] = [
   },
   {
     id: 'medium',
-    name: 'Thầy Đồng / Nhà Ngoại Cảm',
+    name: 'Thầy Đồng',
     englishName: 'Medium',
     factionGroup: 'villager',
     baseWinFaction: 'VILLAGER',
@@ -272,7 +275,7 @@ export const VILLAGER_ROLES: RoleDefinition[] = [
   },
   {
     id: 'gunner',
-    name: 'Xạ Thủ / Thiện Xạ',
+    name: 'Xạ Thủ',
     englishName: 'Gunner',
     factionGroup: 'villager',
     baseWinFaction: 'VILLAGER',
@@ -316,15 +319,16 @@ export const VILLAGER_ROLES: RoleDefinition[] = [
     randomPoolCategory: 'rrv',
   },
   {
-    id: 'grumpy_grandma',
-    name: 'Bà Già Khó Tính',
-    englishName: 'Grumpy Grandma',
+    id: 'spellcaster',
+    name: 'Pháp Sư Câm',
+    englishName: 'Spellcaster',
     factionGroup: 'villager',
     baseWinFaction: 'VILLAGER',
     shortDesc: 'Mỗi đêm khóa mõm 1 người khiến họ không được nói/vote ngày hôm sau.',
     detailedDesc:
-      'Ban đêm chọn 1 người chơi để càm ràm/khóa miệng, khiến người đó không thể phát biểu hay bỏ phiếu vào ban ngày tiếp theo.',
-    imagePath: '/images/roles/grumpy_grandma.png',
+      'Ban đêm chọn 1 người chơi để khóa miệng, khiến người đó không thể phát biểu hay bỏ phiếu vào ban ngày tiếp theo.',
+    imagePath: '/images/roles/spellcaster.png',
+    useCustomImage: true,
     balanceScore: 2,
     implementationTier: 'extended_wave_2',
     nightStage: 'disrupt_control',
@@ -377,7 +381,7 @@ export const VILLAGER_ROLES: RoleDefinition[] = [
   },
   {
     id: 'prostitute',
-    name: 'Kỹ Nữ / Người Đẹp',
+    name: 'Kỹ Nữ',
     englishName: 'Harlot / Red Lady',
     factionGroup: 'villager',
     baseWinFaction: 'VILLAGER',
@@ -452,7 +456,7 @@ export const VILLAGER_ROLES: RoleDefinition[] = [
   },
   {
     id: 'fortune_teller',
-    name: 'Thầy Bói / Nhà Tiên Tri Hào Quang',
+    name: 'Thầy Bói',
     englishName: 'Aura Seer',
     factionGroup: 'villager',
     baseWinFaction: 'VILLAGER',

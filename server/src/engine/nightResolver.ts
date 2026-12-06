@@ -26,7 +26,7 @@ function getEffectiveSeerFactionLabel(
 
   if (target.shamanFramedTonight) return 'Phe Ma Sói';
   if (target.roleId === 'hidden_wolf') return 'Phe Dân Làng';
-  if (target.effectiveFaction === 'WEREWOLF' || target.roleId === 'white_wolf') {
+  if (target.effectiveFaction === 'WEREWOLF' || target.roleId === 'lone_wolf') {
     return 'Phe Ma Sói';
   }
   if (target.effectiveFaction === 'SOLO') {
@@ -51,7 +51,7 @@ export function resolveNightMainEffects(room: InternalRoomState): NightMainEffec
   const extraAnnouncements: string[] = [];
   let infectedWolfVictim = false;
 
-  // Stage 1: Khống chế & Nhiễu (Quản Ngục, Sói Ác Mộng, Sói Nguyền Rủa, Sói Pháp Sư, Bà Già Khó Tính)
+  // Stage 1: Khống chế & Nhiễu (Quản Ngục, Sói Ác Mộng, Sói Nguyền Rủa, Sói Pháp Sư, Pháp Sư Câm)
   for (const p of room.players.values()) {
     if (!p.isAlive || p.isSpectatorModerator) continue;
 
@@ -87,11 +87,11 @@ export function resolveNightMainEffects(room: InternalRoomState): NightMainEffec
       if (target) target.shamanFramedTonight = true;
     }
 
-    if (p.roleId === 'grumpy_grandma' && !p.isNightBlocked && !room.villagerSkillsDisabled && p.nightSelectedTargets[0]) {
+    if (p.roleId === 'spellcaster' && !p.isNightBlocked && !room.villagerSkillsDisabled && p.nightSelectedTargets[0]) {
       const target = room.players.get(p.nightSelectedTargets[0]);
       if (target) {
         target.isSilencedToday = true;
-        target.privateNotices.push('🤫 Bạn bị Bà Già Khó Tính khóa mõm trong ngày hôm nay.');
+        target.privateNotices.push('🤫 Bạn bị Pháp Sư Câm khóa mõm trong ngày hôm nay.');
       }
     }
 
@@ -137,7 +137,7 @@ export function resolveNightMainEffects(room: InternalRoomState): NightMainEffec
       p.visitingTargetUserId = target.userId;
       // Kỹ Nữ tự bảo vệ nhà mình (cắn vào nhà Kỹ Nữ sẽ trượt), nhưng nếu ngủ nhờ nhà Sói -> chết!
       protectedUserIds.add(p.userId);
-      if (target.effectiveFaction === 'WEREWOLF' || target.roleId === 'white_wolf') {
+      if (target.effectiveFaction === 'WEREWOLF' || target.roleId === 'lone_wolf') {
         extraDeaths.push({ userId: p.userId, cause: 'wolf_bite' });
       }
     } else if (p.roleId === 'seer' && target) {
@@ -193,7 +193,7 @@ export function resolveNightMainEffects(room: InternalRoomState): NightMainEffec
     ) {
       p.markedTargetUserId = targetId;
     } else if (p.roleId === 'priest' && p.nightActionMode === 'holy_water' && target && consumeCharge(p, 'holy_water')) {
-      if (target.effectiveFaction === 'WEREWOLF' || target.roleId === 'white_wolf') {
+      if (target.effectiveFaction === 'WEREWOLF' || target.roleId === 'lone_wolf') {
         extraDeaths.push({ userId: target.userId, cause: 'priest_water' });
       } else {
         extraDeaths.push({ userId: p.userId, cause: 'priest_water' });
@@ -279,7 +279,7 @@ export function resolveNightMainEffects(room: InternalRoomState): NightMainEffec
     if (p.roleId === 'cult_leader' && p.nightSelectedTargets[0]) {
       const target = room.players.get(p.nightSelectedTargets[0]);
       if (target && target.isAlive) {
-        if (target.effectiveFaction === 'WEREWOLF' || target.roleId === 'white_wolf') {
+        if (target.effectiveFaction === 'WEREWOLF' || target.roleId === 'lone_wolf') {
           extraDeaths.push({ userId: p.userId, cause: 'wolf_bite' });
         } else {
           target.isCultMember = true;

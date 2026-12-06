@@ -272,13 +272,13 @@ export class GameEngine {
       }
 
       // Nhóm Ma Sói & Biến thể Sói
-      if (player.effectiveFaction === 'WEREWOLF' || player.roleId === 'white_wolf') {
+      if (player.effectiveFaction === 'WEREWOLF' || player.roleId === 'lone_wolf') {
         const cleanTargets = Array.from(new Set(payload.targetUserIds)).filter((id) =>
           prompt.validTargetIds.includes(id),
         );
 
-        // Sói Trắng ở đêm chẵn có thể ăn thịt riêng 1 con Sói khác
-        if (player.roleId === 'white_wolf' && room.dayNumber >= 2 && room.dayNumber % 2 === 0) {
+        // Sói Cô Độc ở đêm chẵn có thể ăn thịt riêng 1 con Sói khác
+        if (player.roleId === 'lone_wolf' && room.dayNumber >= 2 && room.dayNumber % 2 === 0) {
           const pickedId = cleanTargets[0];
           const pickedPlayer = pickedId ? room.players.get(pickedId) : undefined;
           if (pickedPlayer && pickedPlayer.effectiveFaction === 'WEREWOLF') {
@@ -712,7 +712,7 @@ export class GameEngine {
       deathInputs.push({ userId: scratch.pendingWolfExtraVictimId, cause: 'wolf_bite' });
     }
     if (scratch.whiteWolfKillTargetId) {
-      deathInputs.push({ userId: scratch.whiteWolfKillTargetId, cause: 'white_wolf' });
+      deathInputs.push({ userId: scratch.whiteWolfKillTargetId, cause: 'lone_wolf' });
     }
 
     room.wolfDoubleKillTonight = false;

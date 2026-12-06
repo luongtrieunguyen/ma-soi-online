@@ -177,18 +177,18 @@ export function buildNightPromptForPlayer(
       room.villagerSkillsDisabled && player.effectiveFaction === 'VILLAGER';
 
     // 1. Nhóm Ma Sói & Biến thể Sói
-    if (player.effectiveFaction === 'WEREWOLF' || player.roleId === 'white_wolf') {
+    if (player.effectiveFaction === 'WEREWOLF' || player.roleId === 'lone_wolf') {
       const nonWolfIds = alivePlayers
-        .filter((p) => p.effectiveFaction !== 'WEREWOLF' && p.roleId !== 'white_wolf')
+        .filter((p) => p.effectiveFaction !== 'WEREWOLF' && p.roleId !== 'lone_wolf')
         .map((p) => p.userId);
       const fellowWolfIds = alivePlayers
         .filter((p) => p.userId !== player.userId && p.effectiveFaction === 'WEREWOLF')
         .map((p) => p.userId);
 
-      if (player.roleId === 'white_wolf' && room.dayNumber >= 2 && room.dayNumber % 2 === 0) {
+      if (player.roleId === 'lone_wolf' && room.dayNumber >= 2 && room.dayNumber % 2 === 0) {
         return {
-          roleId: 'white_wolf',
-          title: 'Người Sói Trắng - Săn Sói (Đêm Chẵn)',
+          roleId: 'lone_wolf',
+          title: 'Sói Cô Độc - Săn Sói (Đêm Chẵn)',
           instruction: 'Chọn cắn người cùng bầy hoặc ăn thịt riêng 1 con Sói khác.',
           actionType: 'wolf_vote',
           validTargetIds: Array.from(new Set([...nonWolfIds, ...fellowWolfIds])),
@@ -471,10 +471,10 @@ export function buildNightPromptForPlayer(
           selectedTargetIds: player.nightSelectedTargets,
         };
       }
-      case 'grumpy_grandma':
+      case 'spellcaster':
         return {
-          roleId: 'grumpy_grandma',
-          title: 'Bà Già Khó Tính - Khóa Mõm',
+          roleId: 'spellcaster',
+          title: 'Pháp Sư Câm - Khóa Mõm',
           instruction: 'Chọn 1 người chơi khiến họ không thể bật mic/chat/vote vào ngày mai.',
           actionType: 'select_one',
           validTargetIds: otherAliveIds,
