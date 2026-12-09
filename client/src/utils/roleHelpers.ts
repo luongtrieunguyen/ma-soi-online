@@ -38,6 +38,15 @@ export function isNightPhaseClient(phase: GamePhase): boolean {
   return phase === 'NIGHT_SETUP' || phase === 'NIGHT_MAIN' || phase === 'NIGHT_WITCH';
 }
 
+export function isDayPhaseClient(phase: GamePhase): boolean {
+  return (
+    phase === 'MORNING_REVEAL' ||
+    phase === 'HUNTER_SHOT' ||
+    phase === 'DAY_SPEAKING' ||
+    phase === 'DAY_VOTING'
+  );
+}
+
 export function getAvatarGradient(avatarKey: string): string {
   const palette: Record<string, string> = {
     'avatar-1': 'from-indigo-500 to-purple-600',

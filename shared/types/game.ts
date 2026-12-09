@@ -154,6 +154,7 @@ export interface SanitizedRoomState {
   seerHistory: Array<{ night: number; targetUserId: string; resultLabel: string }>;
   systemAnnouncements: string[];
   allowedChatChannels: ChatChannelType[];
+  viewableChatChannels?: ChatChannelType[];
   moderatorTracker?: ModeratorNightTrackerItem[];
   gameOverSummary?: GameOverSummary;
 }

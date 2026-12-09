@@ -117,11 +117,20 @@ export function CreateRoomTab({ onCreateRoom, creating, error }: CreateRoomTabPr
                 type="number"
                 min={20}
                 max={600}
-                value={settings.daySpeakingDurationSec}
+                value={settings.daySpeakingDurationSec || ''}
                 onChange={(e) =>
                   setSettings((s) => ({
                     ...s,
-                    daySpeakingDurationSec: Number(e.target.value) || 120,
+                    daySpeakingDurationSec: Math.max(0, Number(e.target.value) || 0),
+                  }))
+                }
+                onBlur={() =>
+                  setSettings((s) => ({
+                    ...s,
+                    daySpeakingDurationSec: Math.min(
+                      600,
+                      Math.max(20, s.daySpeakingDurationSec || 150),
+                    ),
                   }))
                 }
                 className="w-full rounded-xl border border-white/10 bg-slate-950/60 px-3 py-1.5 text-xs text-white"
@@ -132,44 +141,96 @@ export function CreateRoomTab({ onCreateRoom, creating, error }: CreateRoomTabPr
               <input
                 type="number"
                 min={15}
-                max={180}
-                value={settings.dayVotingDurationSec}
+                max={240}
+                value={settings.dayVotingDurationSec || ''}
                 onChange={(e) =>
                   setSettings((s) => ({
                     ...s,
-                    dayVotingDurationSec: Number(e.target.value) || 45,
+                    dayVotingDurationSec: Math.max(0, Number(e.target.value) || 0),
+                  }))
+                }
+                onBlur={() =>
+                  setSettings((s) => ({
+                    ...s,
+                    dayVotingDurationSec: Math.min(
+                      240,
+                      Math.max(15, s.dayVotingDurationSec || 60),
+                    ),
                   }))
                 }
                 className="w-full rounded-xl border border-white/10 bg-slate-950/60 px-3 py-1.5 text-xs text-white"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs text-slate-400">Thao tác đêm (s)</label>
+              <label className="mb-1 block text-xs text-slate-400">Pha Đêm / Sói (s)</label>
+              <input
+                type="number"
+                min={15}
+                max={240}
+                value={settings.nightStageDurationSec || ''}
+                onChange={(e) =>
+                  setSettings((s) => ({
+                    ...s,
+                    nightStageDurationSec: Math.max(0, Number(e.target.value) || 0),
+                  }))
+                }
+                onBlur={() =>
+                  setSettings((s) => ({
+                    ...s,
+                    nightStageDurationSec: Math.min(
+                      240,
+                      Math.max(15, s.nightStageDurationSec || 60),
+                    ),
+                  }))
+                }
+                className="w-full rounded-xl border border-white/10 bg-slate-950/60 px-3 py-1.5 text-xs text-white"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs text-slate-400">Pha Phù Thủy (s)</label>
               <input
                 type="number"
                 min={10}
                 max={120}
-                value={settings.nightStageDurationSec}
+                value={settings.witchStageDurationSec || ''}
                 onChange={(e) =>
                   setSettings((s) => ({
                     ...s,
-                    nightStageDurationSec: Number(e.target.value) || 25,
+                    witchStageDurationSec: Math.max(0, Number(e.target.value) || 0),
+                  }))
+                }
+                onBlur={() =>
+                  setSettings((s) => ({
+                    ...s,
+                    witchStageDurationSec: Math.min(
+                      120,
+                      Math.max(10, s.witchStageDurationSec || 30),
+                    ),
                   }))
                 }
                 className="w-full rounded-xl border border-white/10 bg-slate-950/60 px-3 py-1.5 text-xs text-white"
               />
             </div>
-            <div>
+            <div className="col-span-2">
               <label className="mb-1 block text-xs text-slate-400">Bàn bạc tổng kết (s)</label>
               <input
                 type="number"
                 min={15}
                 max={300}
-                value={settings.postGameDurationSec}
+                value={settings.postGameDurationSec || ''}
                 onChange={(e) =>
                   setSettings((s) => ({
                     ...s,
-                    postGameDurationSec: Number(e.target.value) || 60,
+                    postGameDurationSec: Math.max(0, Number(e.target.value) || 0),
+                  }))
+                }
+                onBlur={() =>
+                  setSettings((s) => ({
+                    ...s,
+                    postGameDurationSec: Math.min(
+                      300,
+                      Math.max(15, s.postGameDurationSec || 90),
+                    ),
                   }))
                 }
                 className="w-full rounded-xl border border-white/10 bg-slate-950/60 px-3 py-1.5 text-xs text-white"
@@ -236,7 +297,31 @@ export function CreateRoomTab({ onCreateRoom, creating, error }: CreateRoomTabPr
             <button
               type="button"
               disabled={!isCountMatched || creating}
-              onClick={() => onCreateRoom(settings)}
+              onClick={() =>
+                onCreateRoom({
+                  ...settings,
+                  daySpeakingDurationSec: Math.min(
+                    600,
+                    Math.max(20, settings.daySpeakingDurationSec || 150),
+                  ),
+                  dayVotingDurationSec: Math.min(
+                    240,
+                    Math.max(15, settings.dayVotingDurationSec || 60),
+                  ),
+                  nightStageDurationSec: Math.min(
+                    240,
+                    Math.max(15, settings.nightStageDurationSec || 60),
+                  ),
+                  witchStageDurationSec: Math.min(
+                    120,
+                    Math.max(10, settings.witchStageDurationSec || 30),
+                  ),
+                  postGameDurationSec: Math.min(
+                    300,
+                    Math.max(15, settings.postGameDurationSec || 90),
+                  ),
+                })
+              }
               className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-500 to-purple-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-indigo-500/25 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
             >
               {isCountMatched ? (

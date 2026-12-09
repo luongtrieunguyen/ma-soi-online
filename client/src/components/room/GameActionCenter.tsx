@@ -20,7 +20,7 @@ import {
   type SanitizedRoomState,
 } from '@shared/index';
 import { RoleAvatar } from '../RoleAvatar';
-import { getFactionWinLabel, getRoleName, isNightPhaseClient } from '../../utils/roleHelpers';
+import { getFactionWinLabel, getRoleName, isDayPhaseClient, isNightPhaseClient } from '../../utils/roleHelpers';
 
 interface GameActionCenterProps {
   roomState: SanitizedRoomState;
@@ -72,6 +72,7 @@ export function GameActionCenter({
 
   const myPlayer = roomState.players.find((p) => p.userId === roomState.myUserId);
   const isHost = Boolean(myPlayer?.isHost);
+  const isDay = isDayPhaseClient(roomState.phase);
   const myRoleDef = roomState.myRoleId ? ROLE_MAP[roomState.myRoleId] : undefined;
   const prompt = roomState.nightPrompt;
   const dayPrompt = roomState.dayPrompt;
@@ -105,25 +106,43 @@ export function GameActionCenter({
     <div className="space-y-4">
       {/* Thẻ vai trò cá nhân */}
       {myRoleDef && !roomState.myIsModerator && (
-        <div className="rounded-2xl border border-indigo-400/25 bg-slate-900/80 p-4">
+        <div
+          className={`rounded-2xl border p-4 ${
+            isDay
+              ? 'border-indigo-200 bg-white shadow-sm'
+              : 'border-indigo-400/25 bg-slate-900/80'
+          }`}
+        >
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               {hideRole ? (
-                <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-white/10 bg-slate-950 text-slate-500">
+                <div
+                  className={`flex h-12 w-12 items-center justify-center rounded-xl border ${
+                    isDay
+                      ? 'border-slate-200 bg-slate-100 text-slate-500'
+                      : 'border-white/10 bg-slate-950 text-slate-500'
+                  }`}
+                >
                   ?
                 </div>
               ) : (
                 <RoleAvatar roleId={myRoleDef.id} size="md" />
               )}
               <div>
-                <div className="text-[11px] uppercase tracking-wider text-slate-400">
+                <div
+                  className={`text-[11px] uppercase tracking-wider ${
+                    isDay ? 'text-slate-500' : 'text-slate-400'
+                  }`}
+                >
                   Vai trò của bạn
                 </div>
-                <div className="text-base font-bold text-white">
+                <div className={`text-base font-bold ${isDay ? 'text-slate-900' : 'text-white'}`}>
                   {hideRole ? '••••••••' : myRoleDef.name}
                 </div>
                 {!hideRole && (
-                  <p className="text-xs text-slate-300">{myRoleDef.shortDesc}</p>
+                  <p className={`text-xs ${isDay ? 'text-slate-600' : 'text-slate-300'}`}>
+                    {myRoleDef.shortDesc}
+                  </p>
                 )}
               </div>
             </div>
@@ -131,7 +150,11 @@ export function GameActionCenter({
             <button
               type="button"
               onClick={() => setHideRole((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-slate-300 hover:bg-white/10"
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs ${
+                isDay
+                  ? 'border-slate-200 bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10'
+              }`}
             >
               {hideRole ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
               <span>{hideRole ? 'Hiện bài' : 'Ẩn bài'}</span>
@@ -139,13 +162,21 @@ export function GameActionCenter({
           </div>
 
           {!hideRole && roomState.seerHistory.length > 0 && (
-            <div className="mt-3 border-t border-white/10 pt-2.5 text-xs">
-              <div className="mb-1 font-semibold text-sky-300">Lịch sử soi bài / Điều tra:</div>
+            <div
+              className={`mt-3 border-t pt-2.5 text-xs ${
+                isDay ? 'border-slate-200' : 'border-white/10'
+              }`}
+            >
+              <div className={`mb-1 font-semibold ${isDay ? 'text-sky-700' : 'text-sky-300'}`}>
+                Lịch sử soi bài / Điều tra:
+              </div>
               <div className="flex flex-wrap gap-2">
                 {roomState.seerHistory.map((item, idx) => (
                   <span
                     key={`${item.night}-${item.targetUserId}-${idx}`}
-                    className="rounded-lg bg-sky-500/15 px-2.5 py-1 text-sky-200"
+                    className={`rounded-lg px-2.5 py-1 ${
+                      isDay ? 'bg-sky-100 text-sky-900' : 'bg-sky-500/15 text-sky-200'
+                    }`}
                   >
                     Đêm {item.night}: {getPlayerName(item.targetUserId)} →{' '}
                     <strong>{item.resultLabel}</strong>
@@ -156,13 +187,21 @@ export function GameActionCenter({
           )}
 
           {!hideRole && roomState.privateNotices.length > 0 && (
-            <div className="mt-3 border-t border-white/10 pt-2.5 text-xs space-y-1">
-              <div className="flex items-center gap-1.5 font-semibold text-purple-300">
+            <div
+              className={`mt-3 space-y-1 border-t pt-2.5 text-xs ${
+                isDay ? 'border-slate-200' : 'border-white/10'
+              }`}
+            >
+              <div
+                className={`flex items-center gap-1.5 font-semibold ${
+                  isDay ? 'text-purple-700' : 'text-purple-300'
+                }`}
+              >
                 <Bell className="h-3.5 w-3.5" />
                 <span>Thông tin mật của riêng bạn:</span>
               </div>
               {roomState.privateNotices.map((note, idx) => (
-                <div key={idx} className="text-purple-200">
+                <div key={idx} className={isDay ? 'text-purple-800' : 'text-purple-200'}>
                   {note}
                 </div>
               ))}
@@ -172,12 +211,24 @@ export function GameActionCenter({
       )}
 
       {/* Bảng thông báo Quản trò */}
-      <div className="rounded-2xl border border-white/10 bg-slate-900/70 p-4">
-        <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-amber-300">
+      <div
+        className={`rounded-2xl border p-4 ${
+          isDay ? 'border-slate-200 bg-white shadow-sm' : 'border-white/10 bg-slate-900/70'
+        }`}
+      >
+        <div
+          className={`mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider ${
+            isDay ? 'text-amber-600' : 'text-amber-300'
+          }`}
+        >
           <Sparkles className="h-3.5 w-3.5" />
           <span>Diễn biến ván đấu</span>
         </div>
-        <div className="max-h-32 space-y-1 overflow-y-auto pr-1 text-xs text-slate-200">
+        <div
+          className={`max-h-32 space-y-1 overflow-y-auto pr-1 text-xs ${
+            isDay ? 'text-slate-700' : 'text-slate-200'
+          }`}
+        >
           {roomState.systemAnnouncements.map((msg, index) => (
             <div key={index} className="leading-relaxed">
               {msg}
@@ -188,12 +239,24 @@ export function GameActionCenter({
 
       {/* Kỹ năng Ban Ngày Đợt 2 (Xạ Thủ, Thị Trưởng, Hoa Bé Con, Hòa Bình, Thợ Rèn, Sói Hắc Ám) */}
       {dayPrompt && !dayPrompt.alreadyUsedToday && (
-        <div className="rounded-2xl border border-sky-400/35 bg-sky-950/30 p-4 space-y-3">
-          <div className="flex items-center gap-2 text-sm font-bold text-sky-300">
+        <div
+          className={`space-y-3 rounded-2xl border p-4 ${
+            isDay
+              ? 'border-sky-300 bg-sky-50/90 shadow-sm'
+              : 'border-sky-400/35 bg-sky-950/30'
+          }`}
+        >
+          <div
+            className={`flex items-center gap-2 text-sm font-bold ${
+              isDay ? 'text-sky-700' : 'text-sky-300'
+            }`}
+          >
             <Zap className="h-4 w-4" />
             <span>{dayPrompt.title}</span>
           </div>
-          <p className="text-xs text-slate-300">{dayPrompt.instruction}</p>
+          <p className={`text-xs ${isDay ? 'text-slate-600' : 'text-slate-300'}`}>
+            {dayPrompt.instruction}
+          </p>
 
           {dayPrompt.actionKind === 'activate_self' ? (
             <button
@@ -213,8 +276,12 @@ export function GameActionCenter({
                     onClick={() => setDaySelectedTarget(uid)}
                     className={`rounded-xl border px-3 py-2 text-xs font-semibold transition ${
                       daySelectedTarget === uid
-                        ? 'border-sky-400 bg-sky-500/25 text-white'
-                        : 'border-white/10 bg-slate-950/60 text-slate-300 hover:border-white/25'
+                        ? isDay
+                          ? 'border-sky-500 bg-sky-500 text-white'
+                          : 'border-sky-400 bg-sky-500/25 text-white'
+                        : isDay
+                          ? 'border-slate-200 bg-white text-slate-700 hover:border-sky-300'
+                          : 'border-white/10 bg-slate-950/60 text-slate-300 hover:border-white/25'
                     }`}
                   >
                     {getPlayerName(uid)}
@@ -238,10 +305,20 @@ export function GameActionCenter({
 
       {/* Bảng thao tác ban đêm / Thợ Săn trên máy người chơi */}
       {prompt && (
-        <div className="rounded-2xl border border-indigo-400/40 bg-indigo-950/40 p-5 space-y-4">
+        <div
+          className={`space-y-4 rounded-2xl border p-5 ${
+            isDay
+              ? 'border-indigo-300 bg-indigo-50/90 shadow-sm'
+              : 'border-indigo-400/40 bg-indigo-950/40'
+          }`}
+        >
           <div>
-            <h3 className="text-base font-bold text-white">{prompt.title}</h3>
-            <p className="mt-1 text-xs text-indigo-200">{prompt.instruction}</p>
+            <h3 className={`text-base font-bold ${isDay ? 'text-slate-900' : 'text-white'}`}>
+              {prompt.title}
+            </h3>
+            <p className={`mt-1 text-xs ${isDay ? 'text-indigo-700' : 'text-indigo-200'}`}>
+              {prompt.instruction}
+            </p>
           </div>
 
           {prompt.alreadySubmitted ? (
@@ -387,8 +464,12 @@ export function GameActionCenter({
                         onClick={() => toggleTargetSelection(uid, maxTargets)}
                         className={`rounded-xl border px-3 py-2.5 text-xs font-semibold transition ${
                           isSelected
-                            ? 'border-indigo-400 bg-indigo-500/30 text-white'
-                            : 'border-white/10 bg-slate-950/60 text-slate-300 hover:border-white/25'
+                            ? isDay
+                              ? 'border-indigo-500 bg-indigo-500 text-white'
+                              : 'border-indigo-400 bg-indigo-500/30 text-white'
+                            : isDay
+                              ? 'border-slate-200 bg-white text-slate-700 hover:border-indigo-300'
+                              : 'border-white/10 bg-slate-950/60 text-slate-300 hover:border-white/25'
                         }`}
                       >
                         {getPlayerName(uid)}
@@ -418,7 +499,11 @@ export function GameActionCenter({
                   <button
                     type="button"
                     onClick={() => onNightAction({ targetUserIds: [] })}
-                    className="rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-xs font-medium text-slate-300 hover:bg-white/10"
+                    className={`rounded-xl border px-4 py-2 text-xs font-medium ${
+                      isDay
+                        ? 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
+                        : 'border-white/15 bg-white/5 text-slate-300 hover:bg-white/10'
+                    }`}
                   >
                     Bỏ qua
                   </button>
@@ -438,9 +523,15 @@ export function GameActionCenter({
 
       {/* Nút Tiến hành bỏ phiếu sớm trong lúc thảo luận sáng */}
       {roomState.phase === 'DAY_SPEAKING' && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-400/25 bg-amber-950/15 px-4 py-3">
-          <div className="text-xs text-slate-300">
-            <span className="font-semibold text-amber-200">
+        <div
+          className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 ${
+            isDay
+              ? 'border-amber-300 bg-amber-50 shadow-sm'
+              : 'border-amber-400/25 bg-amber-950/15'
+          }`}
+        >
+          <div className={`text-xs ${isDay ? 'text-slate-700' : 'text-slate-300'}`}>
+            <span className={`font-semibold ${isDay ? 'text-amber-800' : 'text-amber-200'}`}>
               Muốn bỏ qua phần thảo luận để bỏ phiếu ngay?
             </span>{' '}
             <span>
@@ -454,7 +545,9 @@ export function GameActionCenter({
               onClick={onToggleSkipSpeaking}
               className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition ${
                 roomState.skipSpeakingAgreedUserIds.includes(roomState.myUserId)
-                  ? 'border border-emerald-400 bg-emerald-500/25 text-emerald-200'
+                  ? isDay
+                    ? 'border border-emerald-500 bg-emerald-100 text-emerald-800'
+                    : 'border border-emerald-400 bg-emerald-500/25 text-emerald-200'
                   : 'bg-amber-500 text-slate-950 hover:bg-amber-400'
               }`}
             >
@@ -471,8 +564,18 @@ export function GameActionCenter({
 
       {/* Bảng Bỏ phiếu ban ngày */}
       {roomState.phase === 'DAY_VOTING' && roomState.myIsAlive && !roomState.myIsModerator && (
-        <div className="rounded-2xl border border-amber-400/35 bg-amber-950/20 p-5 space-y-3">
-          <div className="flex items-center gap-2 text-sm font-bold text-amber-300">
+        <div
+          className={`space-y-3 rounded-2xl border p-5 ${
+            isDay
+              ? 'border-amber-300 bg-amber-50/90 shadow-sm'
+              : 'border-amber-400/35 bg-amber-950/20'
+          }`}
+        >
+          <div
+            className={`flex items-center gap-2 text-sm font-bold ${
+              isDay ? 'text-amber-700' : 'text-amber-300'
+            }`}
+          >
             <Vote className="h-4 w-4" />
             <span>Bỏ phiếu treo cổ người tình nghi</span>
           </div>
@@ -488,13 +591,23 @@ export function GameActionCenter({
                     onClick={() => onVote(isVoted ? null : p.userId)}
                     className={`flex items-center justify-between rounded-xl border px-3 py-2 text-xs font-semibold transition ${
                       isVoted
-                        ? 'border-amber-400 bg-amber-500/25 text-white'
-                        : 'border-white/10 bg-slate-950/60 text-slate-200 hover:border-amber-400/40'
+                        ? isDay
+                          ? 'border-amber-500 bg-amber-200 text-slate-950'
+                          : 'border-amber-400 bg-amber-500/25 text-white'
+                        : isDay
+                          ? 'border-slate-200 bg-white text-slate-800 hover:border-amber-400'
+                          : 'border-white/10 bg-slate-950/60 text-slate-200 hover:border-amber-400/40'
                     }`}
                   >
                     <span className="truncate">{p.displayName}</span>
                     {p.voteCount > 0 && (
-                      <span className="ml-1.5 rounded-full bg-amber-500/25 px-1.5 py-0.5 text-[10px] text-amber-200">
+                      <span
+                        className={`ml-1.5 rounded-full px-1.5 py-0.5 text-[10px] ${
+                          isDay
+                            ? 'bg-amber-300 text-amber-950'
+                            : 'bg-amber-500/25 text-amber-200'
+                        }`}
+                      >
                         {p.voteCount}
                       </span>
                     )}
@@ -505,7 +618,11 @@ export function GameActionCenter({
           <button
             type="button"
             onClick={() => onVote(null)}
-            className="rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs text-slate-300 hover:bg-white/10"
+            className={`rounded-xl border px-3 py-1.5 text-xs ${
+              isDay
+                ? 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
+                : 'border-white/15 bg-white/5 text-slate-300 hover:bg-white/10'
+            }`}
           >
             Bỏ phiếu trắng
           </button>
@@ -514,9 +631,19 @@ export function GameActionCenter({
 
       {/* Bảng Điều Khiển cho Quản Trò đứng ngoài quan sát */}
       {roomState.myIsModerator && roomState.phase !== 'LOBBY' && (
-        <div className="rounded-2xl border border-amber-500/35 bg-slate-900/90 p-5 space-y-4">
+        <div
+          className={`space-y-4 rounded-2xl border p-5 ${
+            isDay
+              ? 'border-amber-300 bg-white shadow-sm'
+              : 'border-amber-500/35 bg-slate-900/90'
+          }`}
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-sm font-bold text-amber-300">
+            <div
+              className={`flex items-center gap-2 text-sm font-bold ${
+                isDay ? 'text-amber-700' : 'text-amber-300'
+              }`}
+            >
               <ShieldAlert className="h-4 w-4" />
               <span>Bảng Quản Trò Quan Sát</span>
             </div>
@@ -621,6 +748,7 @@ export function GameActionCenter({
             {roomState.players
               .filter((p) => !p.isSpectatorModerator)
               .map((p) => {
+                const playedInMatch = Boolean(roomState.gameOverSummary?.revealedRoles[p.userId]);
                 const isWinner = roomState.gameOverSummary?.winnerUserIds.includes(p.userId);
                 const roleId = roomState.gameOverSummary?.revealedRoles[p.userId] ?? p.revealedRoleId;
                 const delta = roomState.gameOverSummary?.rankDeltas[p.userId] ?? 0;
@@ -628,29 +756,39 @@ export function GameActionCenter({
                   <div
                     key={p.userId}
                     className={`flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-xs ${
-                      isWinner
-                        ? 'border-emerald-400/40 bg-emerald-500/10'
-                        : 'border-white/10 bg-slate-950/60'
+                      !playedInMatch
+                        ? 'border-indigo-400/30 bg-indigo-500/10'
+                        : isWinner
+                          ? 'border-emerald-400/40 bg-emerald-500/10'
+                          : 'border-white/10 bg-slate-950/60'
                     }`}
                   >
                     <div>
                       <span className="font-bold text-white">{p.displayName}</span>
-                      <span className="ml-2 text-indigo-300">{getRoleName(roleId)}</span>
+                      {playedInMatch && (
+                        <span className="ml-2 text-indigo-300">{getRoleName(roleId)}</span>
+                      )}
                     </div>
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                          isWinner
-                            ? 'bg-emerald-500/20 text-emerald-300'
-                            : 'bg-rose-500/20 text-rose-300'
-                        }`}
-                      >
-                        {isWinner ? 'Thắng' : 'Thua'}
+                    {playedInMatch ? (
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                            isWinner
+                              ? 'bg-emerald-500/20 text-emerald-300'
+                              : 'bg-rose-500/20 text-rose-300'
+                          }`}
+                        >
+                          {isWinner ? 'Thắng' : 'Thua'}
+                        </span>
+                        <span className="font-mono text-[11px] text-amber-300">
+                          {delta >= 0 ? `+${delta}` : delta} pts
+                        </span>
+                      </div>
+                    ) : (
+                      <span className="rounded-full bg-indigo-500/20 px-2 py-0.5 text-[10px] font-bold text-indigo-300">
+                        Chờ ván mới
                       </span>
-                      <span className="font-mono text-[11px] text-amber-300">
-                        {delta >= 0 ? `+${delta}` : delta} pts
-                      </span>
-                    </div>
+                    )}
                   </div>
                 );
               })}

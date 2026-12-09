@@ -126,7 +126,7 @@ export class GameEngine {
     room.kittenInfectTonight = false;
     room.systemAnnouncements = ['🎴 Đã phát bài cho toàn bộ người chơi! Hãy kiểm tra vai trò của bạn.'];
 
-    this.transitionToPhase(room, 'ROLE_REVEAL', 6000, () => {
+    this.transitionToPhase(room, 'ROLE_REVEAL', 8000, () => {
       this.startNextNight(room);
     });
 
@@ -783,7 +783,7 @@ export class GameEngine {
       `🔫 ${hunter?.displayName ?? 'Thợ Săn'} vừa ngã xuống và đang nhắm phát súng cuối cùng...`,
     );
 
-    this.transitionToPhase(room, 'HUNTER_SHOT', 15_000, () => {
+    this.transitionToPhase(room, 'HUNTER_SHOT', 25_000, () => {
       this.resolveHunterShot(room, null);
     });
   }

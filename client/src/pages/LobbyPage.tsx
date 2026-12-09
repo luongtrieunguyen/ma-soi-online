@@ -158,7 +158,8 @@ export function LobbyPage({
               <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
                 {rooms.map((room) => {
                   const isFull = room.currentPlayers >= room.maxPlayers;
-                  const isPlaying = room.phase !== 'LOBBY';
+                  const canJoinPhase = room.phase === 'LOBBY' || room.phase === 'GAME_OVER';
+                  const isPlaying = !canJoinPhase;
                   const balance = calculateDeckBalanceScore(room.roleCounts);
                   return (
                     <div
@@ -182,9 +183,11 @@ export function LobbyPage({
                         <div className="flex flex-wrap gap-2 text-[11px]">
                           <span
                             className={`rounded-full px-2.5 py-0.5 font-semibold ${
-                              isPlaying
-                                ? 'bg-rose-500/20 text-rose-300'
-                                : 'bg-emerald-500/20 text-emerald-300'
+                              room.phase === 'GAME_OVER'
+                                ? 'bg-amber-500/20 text-amber-300'
+                                : isPlaying
+                                  ? 'bg-rose-500/20 text-rose-300'
+                                  : 'bg-emerald-500/20 text-emerald-300'
                             }`}
                           >
                             {getPhaseLabel(room.phase, 1)}

@@ -43,15 +43,43 @@ export function EditRoomModal({
   );
   const rolesValid = !canEditRoles || totalRoles === draft.maxPlayers;
 
+  const clampRange = (val: number, min: number, max: number, fallback: number) =>
+    Number.isFinite(val) && val > 0 ? Math.min(max, Math.max(min, Math.round(val))) : fallback;
+
   const handleSave = () => {
     const patch: Partial<RoomSettings> = {
       micUnlimited: draft.micUnlimited,
-      micDurationSec: draft.micDurationSec,
-      daySpeakingDurationSec: draft.daySpeakingDurationSec,
-      dayVotingDurationSec: draft.dayVotingDurationSec,
-      nightStageDurationSec: draft.nightStageDurationSec,
-      witchStageDurationSec: draft.witchStageDurationSec,
-      postGameDurationSec: draft.postGameDurationSec,
+      micDurationSec: clampRange(draft.micDurationSec, 5, 300, currentSettings.micDurationSec),
+      daySpeakingDurationSec: clampRange(
+        draft.daySpeakingDurationSec,
+        20,
+        600,
+        currentSettings.daySpeakingDurationSec,
+      ),
+      dayVotingDurationSec: clampRange(
+        draft.dayVotingDurationSec,
+        15,
+        240,
+        currentSettings.dayVotingDurationSec,
+      ),
+      nightStageDurationSec: clampRange(
+        draft.nightStageDurationSec,
+        15,
+        240,
+        currentSettings.nightStageDurationSec,
+      ),
+      witchStageDurationSec: clampRange(
+        draft.witchStageDurationSec,
+        10,
+        120,
+        currentSettings.witchStageDurationSec,
+      ),
+      postGameDurationSec: clampRange(
+        draft.postGameDurationSec,
+        15,
+        300,
+        currentSettings.postGameDurationSec,
+      ),
       allowModNightVoice: draft.allowModNightVoice,
       revealRolesToDead: draft.revealRolesToDead,
     };
@@ -152,17 +180,17 @@ export function EditRoomModal({
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="rounded-xl border border-white/10 bg-slate-950/60 p-3">
                   <label className="mb-1 block text-xs text-slate-400">
-                    Thảo luận ban ngày
+                    Thảo luận ban ngày (s)
                   </label>
                   <input
                     type="number"
                     min={20}
                     max={600}
-                    value={draft.daySpeakingDurationSec}
+                    value={draft.daySpeakingDurationSec || ''}
                     onChange={(e) =>
                       setDraft((d) => ({
                         ...d,
-                        daySpeakingDurationSec: Number(e.target.value) || 20,
+                        daySpeakingDurationSec: Math.max(0, Number(e.target.value) || 0),
                       }))
                     }
                     className="w-full rounded-lg border border-white/15 bg-slate-900 px-3 py-1.5 text-sm text-white"
@@ -170,17 +198,17 @@ export function EditRoomModal({
                 </div>
                 <div className="rounded-xl border border-white/10 bg-slate-950/60 p-3">
                   <label className="mb-1 block text-xs text-slate-400">
-                    Bỏ phiếu treo cổ
+                    Bỏ phiếu treo cổ (s)
                   </label>
                   <input
                     type="number"
                     min={15}
-                    max={180}
-                    value={draft.dayVotingDurationSec}
+                    max={240}
+                    value={draft.dayVotingDurationSec || ''}
                     onChange={(e) =>
                       setDraft((d) => ({
                         ...d,
-                        dayVotingDurationSec: Number(e.target.value) || 15,
+                        dayVotingDurationSec: Math.max(0, Number(e.target.value) || 0),
                       }))
                     }
                     className="w-full rounded-lg border border-white/15 bg-slate-900 px-3 py-1.5 text-sm text-white"
@@ -188,17 +216,35 @@ export function EditRoomModal({
                 </div>
                 <div className="rounded-xl border border-white/10 bg-slate-950/60 p-3">
                   <label className="mb-1 block text-xs text-slate-400">
-                    Thao tác ban đêm
+                    Pha Đêm / Sói (s)
+                  </label>
+                  <input
+                    type="number"
+                    min={15}
+                    max={240}
+                    value={draft.nightStageDurationSec || ''}
+                    onChange={(e) =>
+                      setDraft((d) => ({
+                        ...d,
+                        nightStageDurationSec: Math.max(0, Number(e.target.value) || 0),
+                      }))
+                    }
+                    className="w-full rounded-lg border border-white/15 bg-slate-900 px-3 py-1.5 text-sm text-white"
+                  />
+                </div>
+                <div className="rounded-xl border border-white/10 bg-slate-950/60 p-3">
+                  <label className="mb-1 block text-xs text-slate-400">
+                    Pha Phù Thủy (s)
                   </label>
                   <input
                     type="number"
                     min={10}
                     max={120}
-                    value={draft.nightStageDurationSec}
+                    value={draft.witchStageDurationSec || ''}
                     onChange={(e) =>
                       setDraft((d) => ({
                         ...d,
-                        nightStageDurationSec: Number(e.target.value) || 10,
+                        witchStageDurationSec: Math.max(0, Number(e.target.value) || 0),
                       }))
                     }
                     className="w-full rounded-lg border border-white/15 bg-slate-900 px-3 py-1.5 text-sm text-white"
@@ -206,35 +252,17 @@ export function EditRoomModal({
                 </div>
                 <div className="rounded-xl border border-white/10 bg-slate-950/60 p-3">
                   <label className="mb-1 block text-xs text-slate-400">
-                    Pha Phù Thủy
-                  </label>
-                  <input
-                    type="number"
-                    min={10}
-                    max={90}
-                    value={draft.witchStageDurationSec}
-                    onChange={(e) =>
-                      setDraft((d) => ({
-                        ...d,
-                        witchStageDurationSec: Number(e.target.value) || 10,
-                      }))
-                    }
-                    className="w-full rounded-lg border border-white/15 bg-slate-900 px-3 py-1.5 text-sm text-white"
-                  />
-                </div>
-                <div className="rounded-xl border border-white/10 bg-slate-950/60 p-3">
-                  <label className="mb-1 block text-xs text-slate-400">
-                    Bàn bạc tổng kết
+                    Bàn bạc tổng kết (s)
                   </label>
                   <input
                     type="number"
                     min={15}
                     max={300}
-                    value={draft.postGameDurationSec}
+                    value={draft.postGameDurationSec || ''}
                     onChange={(e) =>
                       setDraft((d) => ({
                         ...d,
-                        postGameDurationSec: Number(e.target.value) || 15,
+                        postGameDurationSec: Math.max(0, Number(e.target.value) || 0),
                       }))
                     }
                     className="w-full rounded-lg border border-white/15 bg-slate-900 px-3 py-1.5 text-sm text-white"

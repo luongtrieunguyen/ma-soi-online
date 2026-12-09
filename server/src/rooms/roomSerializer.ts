@@ -122,6 +122,25 @@ export function getAllowedChatChannelsForPlayer(
   return channels;
 }
 
+export function getViewableChatChannelsForPlayer(
+  room: InternalRoomState,
+  viewer: InternalPlayerState,
+): ChatChannelType[] {
+  const allowed = getAllowedChatChannelsForPlayer(room, viewer);
+
+  // Người đã chết trong trận vẫn xem được Chat Chung (public) nhưng chỉ chat ở kênh được phép
+  if (
+    room.phase !== 'LOBBY' &&
+    room.phase !== 'GAME_OVER' &&
+    !viewer.isAlive &&
+    !viewer.isSpectatorModerator
+  ) {
+    return Array.from(new Set<ChatChannelType>([...allowed, 'public']));
+  }
+
+  return allowed;
+}
+
 function canViewerSeePlayerRole(
   room: InternalRoomState,
   viewer: InternalPlayerState,
@@ -288,6 +307,7 @@ export function serializeRoomForUser(
     seerHistory: viewer.seerHistory,
     systemAnnouncements: room.systemAnnouncements.slice(-15),
     allowedChatChannels: getAllowedChatChannelsForPlayer(room, viewer),
+    viewableChatChannels: getViewableChatChannelsForPlayer(room, viewer),
   };
 
   if (viewer.isSpectatorModerator) {

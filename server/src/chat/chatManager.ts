@@ -77,6 +77,18 @@ export function handleSendChat(
   }
 
   const allowedChannels = getAllowedChatChannelsForPlayer(room, sender);
+  if (
+    !sender.isAlive &&
+    !sender.isSpectatorModerator &&
+    room.phase !== 'LOBBY' &&
+    room.phase !== 'GAME_OVER' &&
+    channel === 'public'
+  ) {
+    return {
+      ok: false,
+      error: 'Người đã chết chỉ có thể xem Chat Chung và chỉ chat được ở kênh Người Chết.',
+    };
+  }
   if (!allowedChannels.includes(channel)) {
     return { ok: false, error: 'Bạn không có quyền nhắn ở kênh này trong pha hiện tại.' };
   }

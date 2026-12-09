@@ -220,8 +220,8 @@ export class RoomManager {
       this.leaveRoom(user.id, previousRoomId);
     }
 
-    if (room.phase !== 'LOBBY') {
-      return { ok: false, error: 'Trận đấu đã bắt đầu, không thể vào giữa chừng.' };
+    if (room.phase !== 'LOBBY' && room.phase !== 'GAME_OVER') {
+      return { ok: false, error: 'Trận đấu đang diễn ra, không thể vào giữa chừng.' };
     }
 
     const currentSeats = getPlayingSeatCount(room);
@@ -317,8 +317,8 @@ export class RoomManager {
     if (!actor || !actor.isHost) {
       return { ok: false, error: 'Chỉ Quản trò / Chủ phòng mới có quyền kick người chơi.' };
     }
-    if (room.phase !== 'LOBBY') {
-      return { ok: false, error: 'Chỉ có thể kick người chơi khi đang ở phòng chờ.' };
+    if (room.phase !== 'LOBBY' && room.phase !== 'GAME_OVER') {
+      return { ok: false, error: 'Chỉ có thể kick người chơi khi đang ở phòng chờ hoặc tổng kết.' };
     }
     if (targetUserId === actorUserId) {
       return { ok: false, error: 'Không thể tự kick chính mình.' };
@@ -450,15 +450,15 @@ export class RoomManager {
       room.settings.dayVotingDurationSec = clampNumber(
         patch.dayVotingDurationSec,
         15,
-        180,
+        240,
         room.settings.dayVotingDurationSec,
       );
     }
     if (patch.nightStageDurationSec !== undefined) {
       room.settings.nightStageDurationSec = clampNumber(
         patch.nightStageDurationSec,
-        10,
-        120,
+        15,
+        240,
         room.settings.nightStageDurationSec,
       );
     }
@@ -466,7 +466,7 @@ export class RoomManager {
       room.settings.witchStageDurationSec = clampNumber(
         patch.witchStageDurationSec,
         10,
-        90,
+        120,
         room.settings.witchStageDurationSec,
       );
     }
