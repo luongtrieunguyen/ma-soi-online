@@ -43,7 +43,7 @@ export function checkWinCondition(
   context: { lynchedUserId?: string } = {},
 ): WinCheckResult {
   const allPlayers = Array.from(room.players.values()).filter(
-    (p) => !p.isSpectatorModerator,
+    (p) => !p.isSpectatorModerator && !p.isSpectator,
   );
   const alivePlayers = allPlayers.filter((p) => p.isAlive);
 

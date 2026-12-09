@@ -61,7 +61,7 @@ export function resolveDeaths(
   while (queue.length > 0) {
     const evt = queue.shift()!;
     const player = room.players.get(evt.userId);
-    if (!player || player.isSpectatorModerator || !player.isAlive) continue;
+    if (!player || player.isSpectatorModerator || player.isSpectator || !player.isAlive) continue;
 
     // Bảo vệ Sói Hộ Vệ cho đồng đội trước đòn ban đêm
     if (evt.cause !== 'lynch' && guardianWolfSet.has(player.userId)) {

@@ -26,7 +26,15 @@ export function isDayPhase(phase: InternalRoomState['phase']): boolean {
 export function getPlayingSeatCount(room: InternalRoomState): number {
   let count = 0;
   for (const player of room.players.values()) {
-    if (!player.isSpectatorModerator) count += 1;
+    if (!player.isSpectatorModerator && !player.isSpectator) count += 1;
+  }
+  return count;
+}
+
+export function getSpectatorCount(room: InternalRoomState): number {
+  let count = 0;
+  for (const player of room.players.values()) {
+    if (player.isSpectator && !player.isSpectatorModerator) count += 1;
   }
   return count;
 }
@@ -40,6 +48,7 @@ export function serializePublicRoomSummary(room: InternalRoomState): PublicRoomS
     hostMode: room.settings.hostMode,
     currentPlayers: getPlayingSeatCount(room),
     maxPlayers: room.settings.maxPlayers,
+    spectatorCount: getSpectatorCount(room),
     phase: room.phase,
     roleCounts: room.settings.roleCounts,
     roleRules: room.settings.roleRules,
@@ -60,14 +69,14 @@ export function getAllowedChatChannelsForPlayer(
     return channels;
   }
 
-  // Người đã chết có kênh chat người chết riêng
+  // Người đã chết hoặc khán giả xem trận có kênh chat người chết riêng
   if (!viewer.isAlive && !viewer.isSpectatorModerator) {
     channels.push('dead');
     if (room.settings.hostMode === 'MANUAL_MODERATOR') {
       channels.push('dm_mod');
     }
-    // Hỗ trợ giao tiếp 1vs1 với Thầy Đồng vào ban đêm nếu có
-    if (isNightPhase(room.phase)) {
+    // Hỗ trợ giao tiếp 1vs1 với Thầy Đồng vào ban đêm (chỉ người chơi đã chết, không áp dụng khán giả)
+    if (isNightPhase(room.phase) && !viewer.isSpectator) {
       const mediumAlive = Array.from(room.players.values()).some(
         (p) => p.isAlive && p.roleId === 'medium',
       );
@@ -253,6 +262,7 @@ export function serializeRoomForUser(
         seatNumber: p.seatNumber,
         isHost: p.isHost,
         isSpectatorModerator: p.isSpectatorModerator,
+        isSpectator: p.isSpectator,
         isAlive: p.isAlive,
         isConnected: p.isConnected,
         isMicOn: p.isMicOn,
@@ -297,6 +307,7 @@ export function serializeRoomForUser(
     myFaction: viewer.effectiveFaction,
     myIsAlive: viewer.isAlive,
     myIsModerator: viewer.isSpectatorModerator,
+    myIsSpectator: viewer.isSpectator,
     nightPrompt: resolvedNightPrompt,
     dayPrompt: buildDayPromptForPlayer(room, viewer),
     skipSpeakingAgreedUserIds: Array.from(room.skipSpeakingAgreedUserIds),

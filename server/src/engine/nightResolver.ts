@@ -318,7 +318,7 @@ export function resolveNightMainEffects(room: InternalRoomState): NightMainEffec
 
     if (p.roleId === 'shapeshifter_wolf' && p.nightSelectedTargets[0]) {
       const deadTarget = room.players.get(p.nightSelectedTargets[0]);
-      if (deadTarget && !deadTarget.isAlive && deadTarget.roleId) {
+      if (deadTarget && !deadTarget.isAlive && !deadTarget.isSpectator && !deadTarget.isSpectatorModerator && deadTarget.roleId) {
         const copiedRole = deadTarget.roleId;
         assignRoleToPlayer(p, copiedRole);
         p.effectiveFaction = 'SOLO';

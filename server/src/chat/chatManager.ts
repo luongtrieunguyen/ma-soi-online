@@ -138,12 +138,12 @@ export function handleSendChat(
       resolvedTargetId = sender.jailedByUserId;
     } else if (sender.roleId === 'medium' && targetUserId) {
       const target = room.players.get(targetUserId);
-      if (!target || target.isAlive) {
-        return { ok: false, error: 'Thầy Đồng chỉ có thể chat 1vs1 với người đã chết.' };
+      if (!target || target.isAlive || target.isSpectator || target.isSpectatorModerator) {
+        return { ok: false, error: 'Thầy Đồng chỉ có thể chat 1vs1 với người chơi đã chết.' };
       }
       senderLabel = 'Thầy Đồng';
       resolvedTargetId = target.userId;
-    } else if (!sender.isAlive) {
+    } else if (!sender.isAlive && !sender.isSpectator) {
       const medium = Array.from(room.players.values()).find(
         (p) => p.isAlive && p.roleId === 'medium',
       );

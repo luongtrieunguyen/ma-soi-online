@@ -211,11 +211,18 @@ export function LobbyPage({
                       </div>
 
                       <div className="mt-5 flex items-center justify-between border-t border-white/10 pt-3.5">
-                        <div className="flex items-center gap-1.5 text-sm font-bold text-white">
-                          <Users className="h-4 w-4 text-indigo-400" />
-                          <span>
-                            {room.currentPlayers} / {room.maxPlayers}
-                          </span>
+                        <div className="flex items-center gap-2 text-sm font-bold text-white">
+                          <div className="flex items-center gap-1.5">
+                            <Users className="h-4 w-4 text-indigo-400" />
+                            <span>
+                              {room.currentPlayers} / {room.maxPlayers}
+                            </span>
+                          </div>
+                          {(room.spectatorCount ?? 0) > 0 && (
+                            <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-medium text-slate-300">
+                              👀 {room.spectatorCount} xem
+                            </span>
+                          )}
                         </div>
 
                         <div className="flex items-center gap-2">
@@ -230,11 +237,21 @@ export function LobbyPage({
 
                           <button
                             type="button"
-                            disabled={isPlaying || isFull}
+                            disabled={room.phase === 'LOBBY' && isFull}
                             onClick={() => onJoinRoom(room.roomId)}
-                            className="rounded-xl bg-indigo-500 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-40"
+                            className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold text-white transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                              isPlaying
+                                ? 'bg-amber-600 hover:bg-amber-500'
+                                : 'bg-indigo-500 hover:bg-indigo-400'
+                            }`}
                           >
-                            {isPlaying ? 'Đang chơi' : isFull ? 'Đầy' : 'Vào phòng'}
+                            {isPlaying
+                              ? 'Xem trận'
+                              : room.phase === 'LOBBY' && isFull
+                                ? 'Đầy'
+                                : room.phase === 'GAME_OVER' && isFull
+                                  ? 'Xem / Chờ chỗ'
+                                  : 'Vào phòng'}
                           </button>
                         </div>
                       </div>

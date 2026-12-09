@@ -33,7 +33,9 @@ export function RoomHeader({
   const isHost = Boolean(
     roomState.players.find((p) => p.userId === roomState.myUserId)?.isHost,
   );
-  const playingCount = roomState.players.filter((p) => !p.isSpectatorModerator).length;
+  const playingCount = roomState.players.filter(
+    (p) => !p.isSpectatorModerator && !p.isSpectator,
+  ).length;
   const canStart =
     isHost &&
     roomState.phase === 'LOBBY' &&
@@ -100,6 +102,15 @@ export function RoomHeader({
               <Mic className="h-3 w-3" />
               {roomState.settings.micUnlimited ? 'Mic: ∞' : `Mic: ${roomState.settings.micDurationSec}s`}
             </span>
+            {roomState.myIsSpectator && (
+              <span
+                className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                  isDay ? 'bg-purple-100 text-purple-800' : 'bg-purple-500/20 text-purple-300'
+                }`}
+              >
+                👀 Đang xem trận
+              </span>
+            )}
             {roomState.isWaitingManualAdvance && (
               <span
                 className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] ${

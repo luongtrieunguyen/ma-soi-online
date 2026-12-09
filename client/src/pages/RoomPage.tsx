@@ -70,7 +70,9 @@ export function RoomPage({
     roomState,
   });
 
-  const currentSeatCount = roomState.players.filter((p) => !p.isSpectatorModerator).length;
+  const currentSeatCount = roomState.players.filter(
+    (p) => !p.isSpectatorModerator && !p.isSpectator,
+  ).length;
   const isDay = isDayPhaseClient(roomState.phase);
 
   return (

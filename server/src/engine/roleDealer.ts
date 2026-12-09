@@ -113,7 +113,7 @@ export function assignRoleToPlayer(
 
 export function dealRolesToPlayers(room: InternalRoomState): void {
   const activePlayers = Array.from(room.players.values()).filter(
-    (p) => !p.isSpectatorModerator,
+    (p) => !p.isSpectatorModerator && !p.isSpectator,
   );
   const deck = buildDeckFromRoomSettings(room);
 

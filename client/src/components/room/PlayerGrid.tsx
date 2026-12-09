@@ -210,9 +210,72 @@ export function PlayerGrid({ roomState, onForceMute, onKickPlayer }: PlayerGridP
     );
   };
 
+  const seatedPlayers = roomState.players.filter((p) => !p.isSpectator);
+  const spectators = roomState.players.filter((p) => p.isSpectator);
+
   return (
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-      {roomState.players.map(renderCard)}
+    <div className="space-y-3">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {seatedPlayers.map(renderCard)}
+      </div>
+
+      {spectators.length > 0 && (
+        <div
+          className={`rounded-2xl border px-4 py-3 ${
+            isDay ? 'border-slate-200 bg-white shadow-sm' : 'border-white/10 bg-slate-900/60'
+          }`}
+        >
+          <div
+            className={`mb-2 text-[11px] font-semibold uppercase tracking-wider ${
+              isDay ? 'text-slate-500' : 'text-slate-400'
+            }`}
+          >
+            👀 Khán giả đang xem trận ({spectators.length})
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {spectators.map((spec) => {
+              const isMe = spec.userId === roomState.myUserId;
+              return (
+                <div
+                  key={spec.userId}
+                  className={`inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs ${
+                    isMe
+                      ? isDay
+                        ? 'border-indigo-400 bg-indigo-50 text-indigo-800'
+                        : 'border-indigo-400/50 bg-indigo-500/15 text-indigo-200'
+                      : isDay
+                        ? 'border-slate-200 bg-slate-50 text-slate-700'
+                        : 'border-white/10 bg-slate-950/60 text-slate-300'
+                  }`}
+                >
+                  <span className="font-semibold">
+                    {spec.displayName}
+                    {isMe && ' (Bạn)'}
+                  </span>
+                  {!spec.isConnected && (
+                    <span className="inline-flex items-center gap-0.5 text-[10px] text-rose-500">
+                      <WifiOff className="h-3 w-3" /> Mất mạng
+                    </span>
+                  )}
+                  {amIHost && (roomState.phase === 'LOBBY' || roomState.phase === 'GAME_OVER') && !isMe && (
+                    <button
+                      type="button"
+                      onClick={() => onKickPlayer(spec.userId)}
+                      className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                        isDay
+                          ? 'bg-rose-100 text-rose-700 hover:bg-rose-200'
+                          : 'bg-rose-500/20 text-rose-300 hover:bg-rose-500/35'
+                      }`}
+                    >
+                      Kick
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

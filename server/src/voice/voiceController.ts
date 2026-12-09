@@ -28,7 +28,9 @@ export class VoiceController {
     if (!player.isAlive && !player.isSpectatorModerator) {
       return {
         allowed: false,
-        reason: 'Người đã chết không thể bật mic, chỉ có thể chat ở kênh Người Chết.',
+        reason: player.isSpectator
+          ? 'Khán giả xem trận không thể bật mic, chỉ có thể chat ở kênh Người Chết.'
+          : 'Người đã chết không thể bật mic, chỉ có thể chat ở kênh Người Chết.',
         forceReason: 'dead',
       };
     }

@@ -15,6 +15,7 @@ export interface InternalPlayerState {
   seatNumber: number;
   isHost: boolean;
   isSpectatorModerator: boolean;
+  isSpectator: boolean;
   isAlive: boolean;
   isConnected: boolean;
   disconnectTimer: NodeJS.Timeout | null;

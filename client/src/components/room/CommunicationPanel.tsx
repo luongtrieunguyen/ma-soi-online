@@ -75,7 +75,7 @@ export function CommunicationPanel({
   const targetCandidates = roomState.players.filter((p) => {
     if (p.userId === roomState.myUserId) return false;
     if (activeChannel === 'dm_role' && roomState.myRoleId === 'medium') {
-      return !p.isAlive && !p.isSpectatorModerator;
+      return !p.isAlive && !p.isSpectatorModerator && !p.isSpectator;
     }
     return !p.isSpectatorModerator;
   });
@@ -320,7 +320,9 @@ export function CommunicationPanel({
           placeholder={
             !canSendInActiveChannel
               ? activeChannel === 'public' && !roomState.myIsAlive && !roomState.myIsModerator
-                ? 'Bạn đã chết — chỉ xem Chat Chung, hãy chọn kênh Người Chết để chat.'
+                ? roomState.myIsSpectator
+                  ? 'Bạn đang xem trận — chỉ xem Chat Chung, hãy chọn kênh Người Chết để chat.'
+                  : 'Bạn đã chết — chỉ xem Chat Chung, hãy chọn kênh Người Chết để chat.'
                 : 'Hiện không thể nhắn ở kênh này...'
               : `Nhắn vào ${CHANNEL_LABELS[activeChannel]}...`
           }

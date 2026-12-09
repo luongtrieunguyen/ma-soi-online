@@ -104,6 +104,19 @@ export function GameActionCenter({
 
   return (
     <div className="space-y-4">
+      {roomState.myIsSpectator && (
+        <div
+          className={`rounded-2xl border px-4 py-3 text-xs ${
+            isDay
+              ? 'border-purple-300 bg-purple-50 text-purple-900 shadow-sm'
+              : 'border-purple-400/35 bg-purple-950/35 text-purple-200'
+          }`}
+        >
+          👀 <strong>Chế độ xem trận:</strong> Bạn có thể xem Chat Chung, nghe thoại ban ngày và trò chuyện ở kênh{' '}
+          <strong>👻 Người Chết</strong>. Nếu phòng còn thiếu chỗ sau khi kết thúc ván, bạn sẽ tự động được đẩy lên ghế người chơi!
+        </div>
+      )}
+
       {/* Thẻ vai trò cá nhân */}
       {myRoleDef && !roomState.myIsModerator && (
         <div
@@ -746,7 +759,7 @@ export function GameActionCenter({
 
           <div className="grid gap-2 sm:grid-cols-2">
             {roomState.players
-              .filter((p) => !p.isSpectatorModerator)
+              .filter((p) => !p.isSpectatorModerator && !p.isSpectator)
               .map((p) => {
                 const playedInMatch = Boolean(roomState.gameOverSummary?.revealedRoles[p.userId]);
                 const isWinner = roomState.gameOverSummary?.winnerUserIds.includes(p.userId);

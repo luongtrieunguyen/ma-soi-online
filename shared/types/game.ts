@@ -48,6 +48,7 @@ export interface PublicRoomSummary {
   hostMode: HostMode;
   currentPlayers: number;
   maxPlayers: number;
+  spectatorCount?: number;
   phase: GamePhase;
   roleCounts: Record<string, number>;
   roleRules: Record<string, boolean | string>;
@@ -60,6 +61,7 @@ export interface RoomPlayerView {
   seatNumber: number;
   isHost: boolean;
   isSpectatorModerator: boolean;
+  isSpectator?: boolean;
   isAlive: boolean;
   isConnected: boolean;
   isMicOn: boolean;
@@ -146,6 +148,7 @@ export interface SanitizedRoomState {
   myFaction: FactionWinId | null;
   myIsAlive: boolean;
   myIsModerator: boolean;
+  myIsSpectator?: boolean;
   nightPrompt: NightActionPrompt | null;
   dayPrompt: DayActionPrompt | null;
   skipSpeakingAgreedUserIds: string[];

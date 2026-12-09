@@ -5,7 +5,7 @@ export function buildDayPromptForPlayer(
   room: InternalRoomState,
   player: InternalPlayerState,
 ): DayActionPrompt | null {
-  if (player.isSpectatorModerator || !player.isAlive || !player.roleId) {
+  if (player.isSpectatorModerator || player.isSpectator || !player.isAlive || !player.roleId) {
     return null;
   }
   if (room.phase !== 'DAY_SPEAKING' && room.phase !== 'DAY_VOTING') {
@@ -113,7 +113,7 @@ export function buildNightPromptForPlayer(
   room: InternalRoomState,
   player: InternalPlayerState,
 ): NightActionPrompt | null {
-  if (player.isSpectatorModerator || !player.isAlive || !player.roleId) {
+  if (player.isSpectatorModerator || player.isSpectator || !player.isAlive || !player.roleId) {
     return null;
   }
 
@@ -683,7 +683,7 @@ export function buildNightPromptForPlayer(
       }
       case 'shapeshifter_wolf': {
         const deadIds = Array.from(room.players.values())
-          .filter((p) => !p.isSpectatorModerator && !p.isAlive)
+          .filter((p) => !p.isSpectatorModerator && !p.isSpectator && !p.isAlive)
           .map((p) => p.userId);
         if (deadIds.length === 0) return null;
         return {

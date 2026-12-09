@@ -7,12 +7,19 @@ import type {
   ServerToClientEvents,
   UserProfile,
 } from '../../../shared/index';
-import { getAllowedChatChannelsForPlayer, getPlayingSeatCount, serializePublicRoomSummary, serializeRoomForUser } from './roomSerializer';
+import {
+  getAllowedChatChannelsForPlayer,
+  getPlayingSeatCount,
+  getSpectatorCount,
+  serializePublicRoomSummary,
+  serializeRoomForUser,
+} from './roomSerializer';
 import { voiceController } from '../voice/voiceController';
 import type { InternalPlayerState, InternalRoomState } from './types';
 import { clampNumber, validateAndNormalizeRoomSettings } from './validation';
 
 const DISCONNECT_TIMEOUT_MS = 10_000;
+const MAX_SPECTATORS = 12;
 
 function generateShortRoomId(): string {
   return crypto.randomBytes(3).toString('hex').toUpperCase();
@@ -21,7 +28,13 @@ function generateShortRoomId(): string {
 export function findNextAvailableSeat(room: InternalRoomState, excludeUserId?: string): number {
   const usedSeats = new Set(
     Array.from(room.players.values())
-      .filter((p) => !p.isSpectatorModerator && p.userId !== excludeUserId && p.seatNumber > 0)
+      .filter(
+        (p) =>
+          !p.isSpectatorModerator &&
+          !p.isSpectator &&
+          p.userId !== excludeUserId &&
+          p.seatNumber > 0,
+      )
       .map((p) => p.seatNumber),
   );
   let nextSeat = 1;
@@ -37,7 +50,9 @@ export function createInitialPlayerState(params: {
   seatNumber: number;
   isHost: boolean;
   isSpectatorModerator: boolean;
+  isSpectator?: boolean;
 }): InternalPlayerState {
+  const isSpectator = Boolean(params.isSpectator);
   return {
     userId: params.user.id,
     displayName: params.user.displayName,
@@ -46,7 +61,8 @@ export function createInitialPlayerState(params: {
     seatNumber: params.seatNumber,
     isHost: params.isHost,
     isSpectatorModerator: params.isSpectatorModerator,
-    isAlive: !params.isSpectatorModerator,
+    isSpectator,
+    isAlive: !params.isSpectatorModerator && !isSpectator,
     isConnected: true,
     disconnectTimer: null,
     isMicOn: false,
@@ -220,13 +236,40 @@ export class RoomManager {
       this.leaveRoom(user.id, previousRoomId);
     }
 
-    if (room.phase !== 'LOBBY' && room.phase !== 'GAME_OVER') {
-      return { ok: false, error: 'Trận đấu đang diễn ra, không thể vào giữa chừng.' };
+    const currentSeats = getPlayingSeatCount(room);
+    const isLobby = room.phase === 'LOBBY';
+    const isPostGame = room.phase === 'GAME_OVER';
+    const joinAsSpectator =
+      (!isLobby && !isPostGame) || (isPostGame && currentSeats >= room.settings.maxPlayers);
+
+    if (isLobby && currentSeats >= room.settings.maxPlayers) {
+      return { ok: false, error: 'Phòng đã đủ người chơi.' };
     }
 
-    const currentSeats = getPlayingSeatCount(room);
-    if (currentSeats >= room.settings.maxPlayers) {
-      return { ok: false, error: 'Phòng đã đủ người chơi.' };
+    if (joinAsSpectator) {
+      if (getSpectatorCount(room) >= MAX_SPECTATORS) {
+        return {
+          ok: false,
+          error: `Phòng xem trận đã đạt tối đa (${MAX_SPECTATORS} khán giả).`,
+        };
+      }
+      const spectator = createInitialPlayerState({
+        user,
+        socketId,
+        seatNumber: 0,
+        isHost: false,
+        isSpectatorModerator: false,
+        isSpectator: true,
+      });
+
+      room.players.set(user.id, spectator);
+      room.systemAnnouncements.push(`👀 ${user.displayName} đã vào xem trận.`);
+      this.userToRoom.set(user.id, roomId);
+
+      this.broadcastRoomState(room);
+      this.broadcastLobbyUpdate();
+
+      return { ok: true, room, isReconnect: false };
     }
 
     const nextSeat = findNextAvailableSeat(room);
@@ -237,6 +280,7 @@ export class RoomManager {
       seatNumber: nextSeat,
       isHost: false,
       isSpectatorModerator: false,
+      isSpectator: false,
     });
 
     room.players.set(user.id, player);
@@ -288,8 +332,17 @@ export class RoomManager {
 
     room.skipSpeakingAgreedUserIds.delete(userId);
 
-    if (room.phase !== 'LOBBY' && room.phase !== 'GAME_OVER') {
+    if (
+      !player.isSpectator &&
+      !player.isSpectatorModerator &&
+      room.phase !== 'LOBBY' &&
+      room.phase !== 'GAME_OVER'
+    ) {
       this.onPlayerRemovedDuringMatch?.(room, userId);
+    }
+
+    if (room.phase === 'LOBBY') {
+      this.promoteWaitingSpectators(room);
     }
 
     this.broadcastRoomState(room);
@@ -347,6 +400,10 @@ export class RoomManager {
         void sock.join('lobby');
         delete sock.data.roomId;
       }
+    }
+
+    if (room.phase === 'LOBBY') {
+      this.promoteWaitingSpectators(room);
     }
 
     this.broadcastRoomState(room);
@@ -520,12 +577,14 @@ export class RoomManager {
 
         if (room.phase === 'LOBBY') {
           actor.isSpectatorModerator = wantSpectator;
+          actor.isSpectator = false;
           actor.isAlive = !wantSpectator;
           if (wantSpectator) {
             actor.seatNumber = 0;
           } else if (actor.seatNumber <= 0) {
             actor.seatNumber = findNextAvailableSeat(room, actor.userId);
           }
+          this.promoteWaitingSpectators(room);
         }
         room.systemAnnouncements.push('🃏 Quản trò đã cập nhật bộ Role / cài đặt phòng.');
       }
@@ -574,15 +633,22 @@ export class RoomManager {
     room.systemAnnouncements = ['Phòng đã sẵn sàng cho ván đấu mới.'];
 
     const wantModSpectator = room.settings.hostMode === 'MANUAL_MODERATOR';
-    let seatCounter = 1;
+    const existingSeatedOrMod: InternalPlayerState[] = [];
+    const waitingSpectators: InternalPlayerState[] = [];
+
     for (const player of room.players.values()) {
-      if (player.isHost) {
-        player.isSpectatorModerator = wantModSpectator;
+      if (player.isSpectator && !player.isHost) {
+        waitingSpectators.push(player);
       } else {
-        player.isSpectatorModerator = false;
+        existingSeatedOrMod.push(player);
       }
-      player.isAlive = !player.isSpectatorModerator;
-      player.seatNumber = player.isSpectatorModerator ? 0 : seatCounter++;
+    }
+
+    let seatCounter = 1;
+    let assignedPlayingSeats = 0;
+    const promotedNames: string[] = [];
+
+    const resetPlayerRuntimeFields = (player: InternalPlayerState) => {
       player.roleId = null;
       player.originalRoleId = null;
       player.effectiveFaction = null;
@@ -620,6 +686,41 @@ export class RoomManager {
       player.trapTargetUserId = null;
       player.copiedDeadRoleUserId = null;
       player.visitingTargetUserId = null;
+    };
+
+    for (const player of existingSeatedOrMod) {
+      player.isSpectator = false;
+      player.isSpectatorModerator = player.isHost ? wantModSpectator : false;
+      player.isAlive = !player.isSpectatorModerator;
+      if (player.isSpectatorModerator) {
+        player.seatNumber = 0;
+      } else {
+        player.seatNumber = seatCounter++;
+        assignedPlayingSeats += 1;
+      }
+      resetPlayerRuntimeFields(player);
+    }
+
+    for (const spec of waitingSpectators) {
+      resetPlayerRuntimeFields(spec);
+      spec.isSpectatorModerator = false;
+      if (assignedPlayingSeats < room.settings.maxPlayers) {
+        spec.isSpectator = false;
+        spec.isAlive = true;
+        spec.seatNumber = seatCounter++;
+        assignedPlayingSeats += 1;
+        promotedNames.push(spec.displayName);
+      } else {
+        spec.isSpectator = true;
+        spec.isAlive = false;
+        spec.seatNumber = 0;
+      }
+    }
+
+    if (promotedNames.length > 0) {
+      room.systemAnnouncements.push(
+        `🪑 ${promotedNames.join(', ')} đã được đẩy lên vị trí người chơi cho ván mới!`,
+      );
     }
 
     this.broadcastRoomState(room);
@@ -627,17 +728,50 @@ export class RoomManager {
     return { ok: true, room };
   }
 
+  private promoteWaitingSpectators(room: InternalRoomState): void {
+    let available = room.settings.maxPlayers - getPlayingSeatCount(room);
+    if (available <= 0) return;
+
+    const promotedNames: string[] = [];
+    for (const player of room.players.values()) {
+      if (available <= 0) break;
+      if (!player.isSpectator || player.isSpectatorModerator) continue;
+
+      player.isSpectator = false;
+      player.isAlive = true;
+      player.seatNumber = findNextAvailableSeat(room, player.userId);
+      available -= 1;
+      promotedNames.push(player.displayName);
+    }
+
+    if (promotedNames.length > 0) {
+      room.systemAnnouncements.push(
+        `🪑 ${promotedNames.join(', ')} đã được đẩy lên vị trí người chơi cho ván mới!`,
+      );
+    }
+  }
+
   private promoteNextHost(room: InternalRoomState): void {
-    const remaining = Array.from(room.players.values()).sort(
-      (a, b) => a.seatNumber - b.seatNumber,
-    );
+    const rank = (p: InternalPlayerState) =>
+      p.isSpectator ? 2 : p.isSpectatorModerator ? 1 : 0;
+    const remaining = Array.from(room.players.values()).sort((a, b) => {
+      if (rank(a) !== rank(b)) return rank(a) - rank(b);
+      return a.seatNumber - b.seatNumber;
+    });
     const nextHost = remaining[0];
     if (!nextHost) return;
     nextHost.isHost = true;
-    if (room.settings.hostMode === 'MANUAL_MODERATOR' && room.phase === 'LOBBY') {
-      nextHost.isSpectatorModerator = true;
-      nextHost.isAlive = false;
-      nextHost.seatNumber = 0;
+    if (room.phase === 'LOBBY') {
+      if (room.settings.hostMode === 'MANUAL_MODERATOR') {
+        nextHost.isSpectator = false;
+        nextHost.isSpectatorModerator = true;
+        nextHost.isAlive = false;
+        nextHost.seatNumber = 0;
+      } else if (nextHost.isSpectator) {
+        nextHost.isSpectator = false;
+        nextHost.isAlive = true;
+        nextHost.seatNumber = findNextAvailableSeat(room, nextHost.userId);
+      }
     }
     room.systemAnnouncements.push(`${nextHost.displayName} đã trở thành Chủ phòng mới.`);
   }

@@ -198,7 +198,7 @@ export class GameEngine {
     },
   ): { ok: true } | { ok: false; error: string } {
     const player = room.players.get(userId);
-    if (!player || player.isSpectatorModerator) {
+    if (!player || player.isSpectatorModerator || player.isSpectator) {
       return { ok: false, error: 'Bạn không thể thao tác lúc này.' };
     }
 
@@ -1036,7 +1036,7 @@ export class GameEngine {
     }> = [];
 
     for (const p of room.players.values()) {
-      if (p.isSpectatorModerator) continue;
+      if (p.isSpectatorModerator || p.isSpectator) continue;
       const isWinner = winnerSet.has(p.userId);
       const delta = 0;
       rankDeltas[p.userId] = delta;
