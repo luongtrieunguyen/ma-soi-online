@@ -1,3 +1,0 @@
-case,alpha,beta,err_alpha_true,err_beta_true,err_alpha_lib,err_beta_lib,residual_norm2,residual_max
-exact_y_1_plus_2x,1,2,0.000e+00,0.000e+00,0.000e+00,8.882e-16,0.000e+00,0.000e+00
-noisy_y_1_plus_2x_seed_2026,1.001111039209131,1.972419903138971,1.111e-03,2.758e-02,8.882e-16,8.882e-16,1.294e-01,1.057e-01
