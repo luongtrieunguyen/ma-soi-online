@@ -71,9 +71,7 @@ export function LoginPage({ onLoggedIn }: LoginPageProps) {
             <Moon className="h-8 w-8 text-white" />
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-white">Ma Sói Online</h1>
-          <p className="mt-1.5 text-sm text-slate-400">
-            Đăng nhập hoặc đăng ký tài khoản.
-          </p>
+
         </div>
 
         {/* Tab chuyển Đăng nhập / Đăng ký */}
@@ -117,8 +115,8 @@ export function LoginPage({ onLoggedIn }: LoginPageProps) {
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               placeholder={mode === 'register'
-                ? 'Nhập tên đã đăng ký'
-                : 'Đăng ký một tên mới'}
+                ? 'Đăng ký một tên mới'
+                : 'Nhập tên đã đăng ký'}
               className="w-full rounded-xl border border-white/15 bg-slate-950/70 px-4 py-3 text-sm text-white placeholder-slate-500 outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/25"
               autoFocus
             />
