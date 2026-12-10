@@ -72,7 +72,7 @@ export function LoginPage({ onLoggedIn }: LoginPageProps) {
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-white">Ma Sói Online</h1>
           <p className="mt-1.5 text-sm text-slate-400">
-            Đăng nhập hoặc đăng ký tài khoản bằng tên người dùng duy nhất và mật khẩu.
+            Đăng nhập hoặc đăng ký tài khoản.
           </p>
         </div>
 
@@ -116,15 +116,13 @@ export function LoginPage({ onLoggedIn }: LoginPageProps) {
               autoComplete="username"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              placeholder="Ví dụ: SoiDem99"
+              placeholder={mode === 'register'
+                ? 'Nhập tên đã đăng ký'
+                : 'Đăng ký một tên mới'}
               className="w-full rounded-xl border border-white/15 bg-slate-950/70 px-4 py-3 text-sm text-white placeholder-slate-500 outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/25"
               autoFocus
             />
-            <p className="mt-1 text-[11px] text-slate-400">
-              {mode === 'register'
-                ? '3–24 ký tự viết liền không dấu cách (a-z, A-Z, 0-9, _). Phân biệt chữ hoa/thường.'
-                : 'Nhập chính xác tên tài khoản đã đăng ký (phân biệt chữ hoa/thường).'}
-            </p>
+
           </div>
 
           <div>
