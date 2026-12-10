@@ -1,11 +1,15 @@
 -- Chạy toàn bộ script này trong Supabase -> SQL Editor -> New Query
+-- Nếu bạn đang nâng cấp từ phiên bản UUID cũ lên Username Key mới,
+-- hãy chạy 1 lần lệnh xóa bảng cũ dưới đây trước (bỏ dấu -- ở đầu dòng khi cần reset):
+-- drop table if exists public.match_players, public.matches, public.users cascade;
 
 create extension if not exists "pgcrypto";
 
--- 1. Bảng người chơi (lưu tên, id cấp phát, điểm rank, số ván chơi)
+-- 1. Bảng người chơi (khóa chính id chính là tên người dùng duy nhất, phân biệt hoa/thường)
 create table if not exists public.users (
-  id uuid primary key default gen_random_uuid(),
-  display_name text not null check (char_length(trim(display_name)) between 2 and 24),
+  id text primary key check (id ~ '^[A-Za-z0-9_]{3,24}$'),
+  password_hash text not null,
+  display_name text not null check (char_length(trim(display_name)) between 3 and 24),
   avatar_key text not null default 'avatar-1',
   rank_points integer not null default 1000,
   games_played integer not null default 0,
@@ -20,7 +24,7 @@ create index if not exists idx_users_rank_points on public.users (rank_points de
 create table if not exists public.matches (
   id uuid primary key default gen_random_uuid(),
   room_name text not null,
-  host_user_id uuid references public.users(id) on delete set null,
+  host_user_id text references public.users(id) on delete set null,
   host_mode text not null check (host_mode in ('AUTO_PLAY', 'MANUAL_MODERATOR')),
   player_count integer not null,
   winning_faction text not null check (winning_faction in ('VILLAGER', 'WEREWOLF', 'LOVERS', 'SOLO', 'NONE')),
@@ -34,7 +38,7 @@ create index if not exists idx_matches_ended_at on public.matches (ended_at desc
 create table if not exists public.match_players (
   id uuid primary key default gen_random_uuid(),
   match_id uuid not null references public.matches(id) on delete cascade,
-  user_id uuid not null references public.users(id) on delete cascade,
+  user_id text not null references public.users(id) on delete cascade,
   role_id text not null,
   final_faction text not null,
   is_alive_at_end boolean not null default false,

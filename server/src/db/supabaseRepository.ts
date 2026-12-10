@@ -1,9 +1,14 @@
 import type { MatchHistoryItem, UserProfile, UserProfileWithHistory } from '../../../shared/index';
-import type { CreateMatchRecordInput, DatabaseRepository } from './types';
+import { hashPassword, verifyPassword } from './password';
+import type { AuthOperationResult, CreateMatchRecordInput, DatabaseRepository } from './types';
 import { getSupabaseClient } from './supabaseClient';
+
+const PUBLIC_USER_COLUMNS =
+  'id, display_name, avatar_key, rank_points, games_played, games_won, created_at, last_seen_at';
 
 interface UserRow {
   id: string;
+  password_hash?: string;
   display_name: string;
   avatar_key: string;
   rank_points: number;
@@ -48,66 +53,102 @@ export function computeWinRate(played: number, won: number): number {
 export class SupabaseRepository implements DatabaseRepository {
   public readonly mode = 'supabase' as const;
 
-  public async loginOrCreateUser(
-    displayName: string,
-    existingUserId?: string,
-  ): Promise<{ user: UserProfile; isNewUser: boolean }> {
+  public async registerUser(username: string, password: string): Promise<AuthOperationResult> {
     const supabase = getSupabaseClient();
-    const cleanName = displayName.trim();
     const nowIso = new Date().toISOString();
 
-    if (existingUserId) {
-      const { data: existing, error: fetchError } = await supabase
-        .from('users')
-        .select('*')
-        .eq('id', existingUserId)
-        .maybeSingle<UserRow>();
+    const { data: existing, error: checkError } = await supabase
+      .from('users')
+      .select('id')
+      .eq('id', username)
+      .maybeSingle<{ id: string }>();
 
-      if (fetchError) {
-        throw new Error(`Supabase fetch user failed: ${fetchError.message}`);
-      }
+    if (checkError) {
+      throw new Error(`Supabase check username failed: ${checkError.message}`);
+    }
 
-      if (existing) {
-        const { data: updated, error: updateError } = await supabase
-          .from('users')
-          .update({
-            display_name: cleanName,
-            last_seen_at: nowIso,
-          })
-          .eq('id', existingUserId)
-          .select('*')
-          .single<UserRow>();
-
-        if (updateError) {
-          throw new Error(`Supabase update user failed: ${updateError.message}`);
-        }
-        return { user: mapUserRow(updated), isNewUser: false };
-      }
+    if (existing) {
+      return {
+        ok: false,
+        code: 'USERNAME_EXISTS',
+        error: `Tên người dùng "${username}" đã tồn tại, vui lòng chọn tên khác.`,
+      };
     }
 
     const randomAvatarIndex = Math.floor(Math.random() * 8) + 1;
     const { data: created, error: insertError } = await supabase
       .from('users')
       .insert({
-        display_name: cleanName,
+        id: username,
+        password_hash: hashPassword(password),
+        display_name: username,
         avatar_key: `avatar-${randomAvatarIndex}`,
         last_seen_at: nowIso,
       })
-      .select('*')
+      .select(PUBLIC_USER_COLUMNS)
       .single<UserRow>();
 
     if (insertError) {
+      if (insertError.code === '23505') {
+        return {
+          ok: false,
+          code: 'USERNAME_EXISTS',
+          error: `Tên người dùng "${username}" đã tồn tại, vui lòng chọn tên khác.`,
+        };
+      }
       throw new Error(`Supabase create user failed: ${insertError.message}`);
     }
 
-    return { user: mapUserRow(created), isNewUser: true };
+    return { ok: true, user: mapUserRow(created) };
+  }
+
+  public async loginUser(username: string, password: string): Promise<AuthOperationResult> {
+    const supabase = getSupabaseClient();
+    const { data: existing, error: fetchError } = await supabase
+      .from('users')
+      .select('*')
+      .eq('id', username)
+      .maybeSingle<UserRow>();
+
+    if (fetchError) {
+      throw new Error(`Supabase login fetch user failed: ${fetchError.message}`);
+    }
+
+    if (!existing) {
+      return {
+        ok: false,
+        code: 'INVALID_CREDENTIALS',
+        error: `Không tìm thấy tài khoản "${username}" (lưu ý phân biệt chữ hoa/thường).`,
+      };
+    }
+
+    if (!existing.password_hash || !verifyPassword(password, existing.password_hash)) {
+      return {
+        ok: false,
+        code: 'INVALID_CREDENTIALS',
+        error: 'Mật khẩu không chính xác.',
+      };
+    }
+
+    const { data: updated, error: updateError } = await supabase
+      .from('users')
+      .update({ last_seen_at: new Date().toISOString() })
+      .eq('id', username)
+      .select(PUBLIC_USER_COLUMNS)
+      .single<UserRow>();
+
+    if (updateError) {
+      throw new Error(`Supabase update last_seen_at failed: ${updateError.message}`);
+    }
+
+    return { ok: true, user: mapUserRow(updated) };
   }
 
   public async getUserById(userId: string): Promise<UserProfile | null> {
     const supabase = getSupabaseClient();
     const { data, error } = await supabase
       .from('users')
-      .select('*')
+      .select(PUBLIC_USER_COLUMNS)
       .eq('id', userId)
       .maybeSingle<UserRow>();
 
@@ -158,29 +199,20 @@ export class SupabaseRepository implements DatabaseRepository {
     };
   }
 
-  public async updateUserDisplayName(
-    userId: string,
-    displayName: string,
-    avatarKey?: string,
-  ): Promise<UserProfile | null> {
+  public async updateUserAvatar(userId: string, avatarKey: string): Promise<UserProfile | null> {
     const supabase = getSupabaseClient();
-    const patch: Record<string, string> = {
-      display_name: displayName.trim(),
-      last_seen_at: new Date().toISOString(),
-    };
-    if (avatarKey) {
-      patch.avatar_key = avatarKey;
-    }
-
     const { data, error } = await supabase
       .from('users')
-      .update(patch)
+      .update({
+        avatar_key: avatarKey,
+        last_seen_at: new Date().toISOString(),
+      })
       .eq('id', userId)
-      .select('*')
+      .select(PUBLIC_USER_COLUMNS)
       .maybeSingle<UserRow>();
 
     if (error) {
-      throw new Error(`Supabase updateUserDisplayName failed: ${error.message}`);
+      throw new Error(`Supabase updateUserAvatar failed: ${error.message}`);
     }
     return data ? mapUserRow(data) : null;
   }
@@ -251,7 +283,7 @@ export class SupabaseRepository implements DatabaseRepository {
     const supabase = getSupabaseClient();
     const { data, error } = await supabase
       .from('users')
-      .select('*')
+      .select(PUBLIC_USER_COLUMNS)
       .order('rank_points', { ascending: false })
       .order('games_won', { ascending: false })
       .limit(limit);

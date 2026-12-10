@@ -18,15 +18,17 @@ export interface CreateMatchRecordInput {
   }>;
 }
 
+export type AuthOperationResult =
+  | { ok: true; user: UserProfile }
+  | { ok: false; code: 'USERNAME_EXISTS' | 'INVALID_CREDENTIALS'; error: string };
+
 export interface DatabaseRepository {
   readonly mode: 'supabase' | 'memory';
-  loginOrCreateUser(displayName: string, existingUserId?: string): Promise<{
-    user: UserProfile;
-    isNewUser: boolean;
-  }>;
+  registerUser(username: string, password: string): Promise<AuthOperationResult>;
+  loginUser(username: string, password: string): Promise<AuthOperationResult>;
   getUserById(userId: string): Promise<UserProfile | null>;
   getUserProfileWithHistory(userId: string, limit?: number): Promise<UserProfileWithHistory | null>;
-  updateUserDisplayName(userId: string, displayName: string, avatarKey?: string): Promise<UserProfile | null>;
+  updateUserAvatar(userId: string, avatarKey: string): Promise<UserProfile | null>;
   recordMatchResult(input: CreateMatchRecordInput): Promise<string>;
   getLeaderboard(limit?: number): Promise<UserProfile[]>;
   getRecentMatchesByUser(userId: string, limit?: number): Promise<MatchHistoryItem[]>;

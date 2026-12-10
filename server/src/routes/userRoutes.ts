@@ -35,20 +35,19 @@ userRouter.get('/:userId/profile', async (req, res) => {
 userRouter.patch('/:userId/profile', async (req, res) => {
   try {
     const { userId } = req.params;
-    const body = req.body as { displayName?: unknown; avatarKey?: unknown };
-    const displayName = typeof body.displayName === 'string' ? body.displayName.trim() : '';
+    const body = req.body as { avatarKey?: unknown };
+    const avatarKey = typeof body.avatarKey === 'string' ? body.avatarKey.trim() : '';
 
-    if (displayName.length < 2 || displayName.length > 24) {
+    if (!/^avatar-[1-8]$/.test(avatarKey)) {
       res.status(400).json({
         ok: false,
-        error: 'Tên hiển thị phải từ 2 đến 24 ký tự.',
+        error: 'Mã avatar không hợp lệ.',
       });
       return;
     }
 
-    const avatarKey = typeof body.avatarKey === 'string' ? body.avatarKey.trim() : undefined;
     const repo = getDatabaseRepository();
-    const updated = await repo.updateUserDisplayName(userId, displayName, avatarKey);
+    const updated = await repo.updateUserAvatar(userId, avatarKey);
     if (!updated) {
       res.status(404).json({ ok: false, error: 'Không tìm thấy người chơi.' });
       return;

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Award, Check, Copy, History, RefreshCw, Save, Trophy, User } from 'lucide-react';
+import { Award, History, RefreshCw, Save, Trophy, User } from 'lucide-react';
 import type { UserProfile, UserProfileWithHistory } from '@shared/index';
 import { fetchUserProfile, updateUserProfile } from '../services/api';
 import { getAvatarGradient, getFactionWinLabel, getRoleName } from '../utils/roleHelpers';
@@ -24,10 +24,8 @@ export function ProfileTab({ user, onUserUpdated }: ProfileTabProps) {
   const [profile, setProfile] = useState<UserProfileWithHistory | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshNonce, setRefreshNonce] = useState(0);
-  const [editingName, setEditingName] = useState(user.displayName);
   const [selectedAvatar, setSelectedAvatar] = useState(user.avatarKey);
   const [saving, setSaving] = useState(false);
-  const [copiedId, setCopiedId] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
 
   useEffect(() => {
@@ -36,7 +34,6 @@ export function ProfileTab({ user, onUserUpdated }: ProfileTabProps) {
       .then((data) => {
         if (!active) return;
         setProfile(data);
-        setEditingName(data.displayName);
         setSelectedAvatar(data.avatarKey);
       })
       .catch(() => {
@@ -62,31 +59,15 @@ export function ProfileTab({ user, onUserUpdated }: ProfileTabProps) {
     setRefreshNonce((n) => n + 1);
   }, []);
 
-  const handleCopyId = async () => {
-    try {
-      await navigator.clipboard.writeText(user.id);
-      setCopiedId(true);
-      window.setTimeout(() => setCopiedId(false), 1800);
-    } catch {
-      // ignore clipboard errors
-    }
-  };
-
   const handleSaveProfile = async () => {
-    const clean = editingName.trim();
-    if (clean.length < 2 || clean.length > 24) {
-      setFeedback('Tên hiển thị phải từ 2 đến 24 ký tự.');
-      return;
-    }
     setSaving(true);
     setFeedback(null);
     try {
       const updated = await updateUserProfile(user.id, {
-        displayName: clean,
         avatarKey: selectedAvatar,
       });
       onUserUpdated(updated);
-      setFeedback('Đã lưu thông tin hồ sơ.');
+      setFeedback('Đã lưu avatar mới.');
       triggerRefresh();
     } catch (err) {
       setFeedback(err instanceof Error ? err.message : 'Không thể cập nhật hồ sơ.');
@@ -113,20 +94,12 @@ export function ProfileTab({ user, onUserUpdated }: ProfileTabProps) {
                   selectedAvatar,
                 )} text-xl font-bold text-white shadow-lg`}
               >
-                {editingName.trim().charAt(0).toUpperCase() || <User className="h-6 w-6" />}
+                {stats.displayName.charAt(0).toUpperCase() || <User className="h-6 w-6" />}
               </div>
               <div>
                 <h2 className="text-lg font-bold text-white">{stats.displayName}</h2>
-                <div className="mt-0.5 flex items-center gap-2 text-xs text-slate-400">
-                  <span className="font-mono">ID: {stats.id}</span>
-                  <button
-                    type="button"
-                    onClick={() => void handleCopyId()}
-                    className="inline-flex items-center gap-1 rounded-md bg-white/5 px-2 py-0.5 text-slate-300 transition hover:bg-white/10"
-                  >
-                    {copiedId ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
-                    <span>{copiedId ? 'Đã chép' : 'Chép ID'}</span>
-                  </button>
+                <div className="mt-0.5 text-xs text-slate-400">
+                  Khóa tài khoản duy nhất: <span className="font-mono text-indigo-300">@{stats.id}</span>
                 </div>
               </div>
             </div>
@@ -142,45 +115,32 @@ export function ProfileTab({ user, onUserUpdated }: ProfileTabProps) {
 
           <div className="space-y-4">
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-400">
-                Đổi tên hiển thị
-              </label>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  maxLength={24}
-                  value={editingName}
-                  onChange={(e) => setEditingName(e.target.value)}
-                  className="flex-1 rounded-xl border border-white/15 bg-slate-950/70 px-3.5 py-2.5 text-sm text-white outline-none focus:border-indigo-400"
-                />
+              <span className="mb-2 block text-xs font-medium text-slate-400">Chọn màu Avatar</span>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap gap-2">
+                  {AVATAR_KEYS.map((key) => (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setSelectedAvatar(key)}
+                      className={`h-9 w-9 rounded-xl bg-gradient-to-br ${getAvatarGradient(key)} transition ${
+                        selectedAvatar === key
+                          ? 'scale-105 ring-2 ring-white ring-offset-2 ring-offset-slate-900'
+                          : 'opacity-70 hover:opacity-100'
+                      }`}
+                      aria-label={key}
+                    />
+                  ))}
+                </div>
                 <button
                   type="button"
                   disabled={saving}
                   onClick={() => void handleSaveProfile()}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-400 disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-500 px-4 py-2 text-xs font-semibold text-white transition hover:bg-indigo-400 disabled:opacity-50"
                 >
-                  <Save className="h-4 w-4" />
-                  <span>{saving ? 'Đang lưu...' : 'Lưu'}</span>
+                  <Save className="h-3.5 w-3.5" />
+                  <span>{saving ? 'Đang lưu...' : 'Lưu Avatar'}</span>
                 </button>
-              </div>
-            </div>
-
-            <div>
-              <span className="mb-2 block text-xs font-medium text-slate-400">Chọn màu Avatar</span>
-              <div className="flex flex-wrap gap-2">
-                {AVATAR_KEYS.map((key) => (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => setSelectedAvatar(key)}
-                    className={`h-9 w-9 rounded-xl bg-gradient-to-br ${getAvatarGradient(key)} transition ${
-                      selectedAvatar === key
-                        ? 'ring-2 ring-white ring-offset-2 ring-offset-slate-900 scale-105'
-                        : 'opacity-70 hover:opacity-100'
-                    }`}
-                    aria-label={key}
-                  />
-                ))}
               </div>
             </div>
 

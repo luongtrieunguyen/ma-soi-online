@@ -1,36 +1,33 @@
 import crypto from 'node:crypto';
 import type { MatchHistoryItem, UserProfile, UserProfileWithHistory } from '../../../shared/index';
-import type { CreateMatchRecordInput, DatabaseRepository } from './types';
+import { hashPassword, verifyPassword } from './password';
+import type { AuthOperationResult, CreateMatchRecordInput, DatabaseRepository } from './types';
 import { computeWinRate } from './supabaseRepository';
+
+interface MemoryUserRecord {
+  profile: UserProfile;
+  passwordHash: string;
+}
 
 export class MemoryFallbackRepository implements DatabaseRepository {
   public readonly mode = 'memory' as const;
-  private users = new Map<string, UserProfile>();
+  private users = new Map<string, MemoryUserRecord>();
   private matchesByUser = new Map<string, MatchHistoryItem[]>();
 
-  public async loginOrCreateUser(
-    displayName: string,
-    existingUserId?: string,
-  ): Promise<{ user: UserProfile; isNewUser: boolean }> {
-    const cleanName = displayName.trim();
-    const nowIso = new Date().toISOString();
-
-    if (existingUserId && this.users.has(existingUserId)) {
-      const existing = this.users.get(existingUserId)!;
-      const updated: UserProfile = {
-        ...existing,
-        displayName: cleanName,
-        lastSeenAt: nowIso,
+  public async registerUser(username: string, password: string): Promise<AuthOperationResult> {
+    if (this.users.has(username)) {
+      return {
+        ok: false,
+        code: 'USERNAME_EXISTS',
+        error: `Tên người dùng "${username}" đã tồn tại, vui lòng chọn tên khác.`,
       };
-      this.users.set(existingUserId, updated);
-      return { user: updated, isNewUser: false };
     }
 
-    const id = existingUserId || crypto.randomUUID();
+    const nowIso = new Date().toISOString();
     const randomAvatarIndex = Math.floor(Math.random() * 8) + 1;
-    const created: UserProfile = {
-      id,
-      displayName: cleanName,
+    const profile: UserProfile = {
+      id: username,
+      displayName: username,
       avatarKey: `avatar-${randomAvatarIndex}`,
       rankPoints: 1000,
       gamesPlayed: 0,
@@ -38,12 +35,47 @@ export class MemoryFallbackRepository implements DatabaseRepository {
       createdAt: nowIso,
       lastSeenAt: nowIso,
     };
-    this.users.set(id, created);
-    return { user: created, isNewUser: true };
+
+    this.users.set(username, {
+      profile,
+      passwordHash: hashPassword(password),
+    });
+
+    return { ok: true, user: profile };
+  }
+
+  public async loginUser(username: string, password: string): Promise<AuthOperationResult> {
+    const record = this.users.get(username);
+    if (!record) {
+      return {
+        ok: false,
+        code: 'INVALID_CREDENTIALS',
+        error: `Không tìm thấy tài khoản "${username}" (lưu ý phân biệt chữ hoa/thường).`,
+      };
+    }
+
+    if (!verifyPassword(password, record.passwordHash)) {
+      return {
+        ok: false,
+        code: 'INVALID_CREDENTIALS',
+        error: 'Mật khẩu không chính xác.',
+      };
+    }
+
+    const updatedProfile: UserProfile = {
+      ...record.profile,
+      lastSeenAt: new Date().toISOString(),
+    };
+    this.users.set(username, {
+      ...record,
+      profile: updatedProfile,
+    });
+
+    return { ok: true, user: updatedProfile };
   }
 
   public async getUserById(userId: string): Promise<UserProfile | null> {
-    return this.users.get(userId) ?? null;
+    return this.users.get(userId)?.profile ?? null;
   }
 
   public async getRecentMatchesByUser(userId: string, limit = 10): Promise<MatchHistoryItem[]> {
@@ -64,34 +96,35 @@ export class MemoryFallbackRepository implements DatabaseRepository {
     };
   }
 
-  public async updateUserDisplayName(
-    userId: string,
-    displayName: string,
-    avatarKey?: string,
-  ): Promise<UserProfile | null> {
+  public async updateUserAvatar(userId: string, avatarKey: string): Promise<UserProfile | null> {
     const existing = this.users.get(userId);
     if (!existing) return null;
-    const updated: UserProfile = {
-      ...existing,
-      displayName: displayName.trim(),
-      avatarKey: avatarKey ?? existing.avatarKey,
+    const updatedProfile: UserProfile = {
+      ...existing.profile,
+      avatarKey,
       lastSeenAt: new Date().toISOString(),
     };
-    this.users.set(userId, updated);
-    return updated;
+    this.users.set(userId, {
+      ...existing,
+      profile: updatedProfile,
+    });
+    return updatedProfile;
   }
 
   public async recordMatchResult(input: CreateMatchRecordInput): Promise<string> {
     const matchId = crypto.randomUUID();
     for (const p of input.players) {
-      const user = this.users.get(p.userId);
-      if (user) {
+      const record = this.users.get(p.userId);
+      if (record) {
         this.users.set(p.userId, {
-          ...user,
-          gamesPlayed: user.gamesPlayed + 1,
-          gamesWon: user.gamesWon + (p.isWinner ? 1 : 0),
-          rankPoints: Math.max(0, user.rankPoints + p.rankDelta),
-          lastSeenAt: new Date().toISOString(),
+          ...record,
+          profile: {
+            ...record.profile,
+            gamesPlayed: record.profile.gamesPlayed + 1,
+            gamesWon: record.profile.gamesWon + (p.isWinner ? 1 : 0),
+            rankPoints: Math.max(0, record.profile.rankPoints + p.rankDelta),
+            lastSeenAt: new Date().toISOString(),
+          },
         });
       }
       const history = this.matchesByUser.get(p.userId) ?? [];
@@ -113,6 +146,7 @@ export class MemoryFallbackRepository implements DatabaseRepository {
 
   public async getLeaderboard(limit = 20): Promise<UserProfile[]> {
     return Array.from(this.users.values())
+      .map((r) => r.profile)
       .sort((a, b) => b.rankPoints - a.rankPoints || b.gamesWon - a.gamesWon)
       .slice(0, limit);
   }
