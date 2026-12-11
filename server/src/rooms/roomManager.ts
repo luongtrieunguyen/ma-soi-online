@@ -194,6 +194,7 @@ export class RoomManager {
       shadowVoteActiveToday: false,
       berserkActiveTonight: false,
       kittenInfectTonight: false,
+      recentDeathUserIds: [],
       gameOverSummary: null,
       createdAt: Date.now(),
     };
@@ -629,6 +630,7 @@ export class RoomManager {
     room.shadowVoteActiveToday = false;
     room.berserkActiveTonight = false;
     room.kittenInfectTonight = false;
+    room.recentDeathUserIds = [];
     room.gameOverSummary = null;
     room.systemAnnouncements = ['Phòng đã sẵn sàng cho ván đấu mới.'];
 

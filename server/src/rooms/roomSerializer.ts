@@ -317,6 +317,7 @@ export function serializeRoomForUser(
     privateNotices: viewer.privateNotices.slice(-10),
     seerHistory: viewer.seerHistory,
     systemAnnouncements: room.systemAnnouncements.slice(-15),
+    recentDeathUserIds: room.recentDeathUserIds,
     allowedChatChannels: getAllowedChatChannelsForPlayer(room, viewer),
     viewableChatChannels: getViewableChatChannelsForPlayer(room, viewer),
   };

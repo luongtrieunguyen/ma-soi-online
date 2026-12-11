@@ -156,6 +156,8 @@ export interface SanitizedRoomState {
   privateNotices: string[];
   seerHistory: Array<{ night: number; targetUserId: string; resultLabel: string }>;
   systemAnnouncements: string[];
+  /** Người chết trong đêm vừa qua — dùng cho hiệu ứng thông báo lúc trời sáng */
+  recentDeathUserIds?: string[];
   allowedChatChannels: ChatChannelType[];
   viewableChatChannels?: ChatChannelType[];
   moderatorTracker?: ModeratorNightTrackerItem[];

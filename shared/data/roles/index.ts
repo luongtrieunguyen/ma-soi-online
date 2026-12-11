@@ -49,13 +49,20 @@ export const FACTION_GROUPS: FactionGroupMeta[] = [
   },
 ];
 
+// Role nào chưa có ảnh riêng (PNG) sẽ tự dùng ảnh SVG mặc định: /images/roles/<id>.svg
+// (sinh bởi tools/gen_role_svgs.py). Muốn dùng ảnh riêng: thêm PNG + useCustomImage: true.
+function withDefaultSvgImage(role: RoleDefinition): RoleDefinition {
+  if (role.useCustomImage) return role;
+  return { ...role, imagePath: `/images/roles/${role.id}.svg`, useCustomImage: true };
+}
+
 export const ROLE_CATALOG: RoleDefinition[] = [
   ...VILLAGER_ROLES,
   ...WEREWOLF_ROLES,
   ...SOLO_ROLES,
   ...THIRD_PARTY_AND_LOVERS_ROLES,
   ...RANDOM_SLOT_ROLES,
-];
+].map(withDefaultSvgImage);
 
 export const ROLE_MAP: Record<string, RoleDefinition> = Object.fromEntries(
   ROLE_CATALOG.map((role) => [role.id, role]),

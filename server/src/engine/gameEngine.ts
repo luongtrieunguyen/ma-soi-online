@@ -1,5 +1,7 @@
 import {
+  PHASE_ANIMATION_MS,
   ROLE_MAP,
+  ROLE_REVEAL_BASE_MS,
   type GameOverSummary,
   type GamePhase,
 } from '../../../shared/index';
@@ -26,6 +28,10 @@ interface RoomEngineScratch {
   pendingHunterQueue: string[];
   hunterReturnPhase: 'DAY_SPEAKING' | 'NIGHT_NEXT';
   activeTimeoutCallback: (() => void) | null;
+  /** Thời gian cộng thêm cho hiệu ứng "trời tối" ở pha đêm đầu tiên của mỗi đêm */
+  pendingNightIntroBonusMs: number;
+  /** Việc cần làm sau pha MORNING_REVEAL (Thợ Săn / kiểm tra thắng / thảo luận) */
+  afterMorningReveal: (() => void) | null;
 }
 
 export class GameEngine {
@@ -41,6 +47,8 @@ export class GameEngine {
         pendingHunterQueue: [],
         hunterReturnPhase: 'DAY_SPEAKING',
         activeTimeoutCallback: null,
+        pendingNightIntroBonusMs: 0,
+        afterMorningReveal: null,
       };
       this.scratchByRoom.set(roomId, scratch);
     }
@@ -111,6 +119,7 @@ export class GameEngine {
 
     room.startedAt = new Date().toISOString();
     room.dayNumber = 0;
+    room.recentDeathUserIds = [];
     room.gameOverSummary = null;
     room.villagerSkillsDisabled = false;
     room.wolfDoubleKillTonight = false;
@@ -126,7 +135,8 @@ export class GameEngine {
     room.kittenInfectTonight = false;
     room.systemAnnouncements = ['🎴 Đã phát bài cho toàn bộ người chơi! Hãy kiểm tra vai trò của bạn.'];
 
-    this.transitionToPhase(room, 'ROLE_REVEAL', 8000, () => {
+    // Cộng thêm thời gian cho hiệu ứng phát bài + lật bài
+    this.transitionToPhase(room, 'ROLE_REVEAL', ROLE_REVEAL_BASE_MS + PHASE_ANIMATION_MS.roleDeal, () => {
       this.startNextNight(room);
     });
 
@@ -164,7 +174,7 @@ export class GameEngine {
         this.resolveNightAndEnterMorning(room);
         break;
       case 'MORNING_REVEAL':
-        this.enterDaySpeaking(room);
+        this.leaveMorningReveal(room);
         break;
       case 'HUNTER_SHOT':
         this.resolveHunterShot(room, null);
@@ -550,6 +560,8 @@ export class GameEngine {
   private startNextNight(room: InternalRoomState): void {
     room.dayNumber += 1;
     const scratch = this.getScratch(room.roomId);
+    scratch.pendingNightIntroBonusMs = PHASE_ANIMATION_MS.nightIntro;
+    room.recentDeathUserIds = [];
     scratch.witchDecision = null;
     scratch.whiteWolfKillTargetId = null;
     scratch.pendingWolfExtraVictimId = null;
@@ -744,20 +756,38 @@ export class GameEngine {
       room.systemAnnouncements.push(...deathResult.announcements);
     }
 
-    if (deathResult.pendingHunterUserIds.length > 0) {
-      scratch.pendingHunterQueue = [...deathResult.pendingHunterUserIds];
-      scratch.hunterReturnPhase = 'DAY_SPEAKING';
-      this.enterNextHunterShot(room);
-      return;
-    }
+    // Pha MORNING_REVEAL: client chạy hiệu ứng trời sáng + thông báo người chết.
+    // Sau đó mới xử lý Thợ Săn / kiểm tra thắng / vào thảo luận như cũ.
+    room.recentDeathUserIds = [...deathResult.deadUserIds];
+    const pendingHunters = [...deathResult.pendingHunterUserIds];
+    scratch.afterMorningReveal = () => {
+      if (pendingHunters.length > 0) {
+        scratch.pendingHunterQueue = pendingHunters;
+        scratch.hunterReturnPhase = 'DAY_SPEAKING';
+        this.enterNextHunterShot(room);
+        return;
+      }
 
-    const win = checkWinCondition(room);
-    if (win.hasWinner) {
-      this.finishGame(room, win);
-      return;
-    }
+      const win = checkWinCondition(room);
+      if (win.hasWinner) {
+        this.finishGame(room, win);
+        return;
+      }
 
-    this.enterDaySpeaking(room);
+      this.enterDaySpeaking(room);
+    };
+
+    this.transitionToPhase(room, 'MORNING_REVEAL', PHASE_ANIMATION_MS.morningReveal, () =>
+      this.leaveMorningReveal(room),
+    );
+  }
+
+  private leaveMorningReveal(room: InternalRoomState): void {
+    const scratch = this.getScratch(room.roomId);
+    const next = scratch.afterMorningReveal;
+    scratch.afterMorningReveal = null;
+    if (next) next();
+    else this.enterDaySpeaking(room);
   }
 
   private enterNextHunterShot(room: InternalRoomState): void {
@@ -826,7 +856,7 @@ export class GameEngine {
     this.transitionToPhase(
       room,
       'DAY_SPEAKING',
-      room.settings.daySpeakingDurationSec * 1000,
+      room.settings.daySpeakingDurationSec * 1000 + PHASE_ANIMATION_MS.dayAnnounce,
       () => this.enterDayVoting(room),
     );
   }
@@ -918,7 +948,7 @@ export class GameEngine {
     this.transitionToPhase(
       room,
       'DAY_VOTING',
-      room.settings.dayVotingDurationSec * 1000,
+      room.settings.dayVotingDurationSec * 1000 + PHASE_ANIMATION_MS.dayAnnounce,
       () => this.resolveDayVoting(room),
     );
   }
@@ -1151,6 +1181,10 @@ export class GameEngine {
   ): void {
     room.phase = phase;
     const hasEligible = !this.areAllEligibleNightActorsDone(room);
+    // Chỉ pha đêm đầu tiên của mỗi đêm được cộng thời gian hiệu ứng "trời tối"
+    const scratch = this.getScratch(room.roomId);
+    const introBonusMs = scratch.pendingNightIntroBonusMs;
+    scratch.pendingNightIntroBonusMs = 0;
 
     if (room.settings.hostMode === 'MANUAL_MODERATOR') {
       if (room.phaseTimer) {
@@ -1165,9 +1199,9 @@ export class GameEngine {
       return;
     }
 
-    const durationMs = hasEligible
-      ? normalDurationSec * 1000
-      : this.getRandomEmptyStageDelayMs(room);
+    const durationMs =
+      (hasEligible ? normalDurationSec * 1000 : this.getRandomEmptyStageDelayMs(room)) +
+      introBonusMs;
 
     this.transitionToPhase(room, phase, durationMs, onComplete);
   }

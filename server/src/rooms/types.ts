@@ -100,6 +100,9 @@ export interface InternalRoomState {
   berserkActiveTonight: boolean; // Sói Điên Cuồng xuyên bảo vệ đêm nay
   kittenInfectTonight: boolean; // Sói Mèo Con lây nhiễm nạn nhân đêm nay
 
+  /** Người chết trong đêm vừa qua (để client hiện hiệu ứng thông báo lúc trời sáng) */
+  recentDeathUserIds: string[];
+
   gameOverSummary: GameOverSummary | null;
   createdAt: number;
 }

@@ -7,6 +7,8 @@ import type {
   SanitizedRoomState,
 } from '@shared/index';
 import { RoleDetailModal } from '../components/RoleDetailModal';
+import { PhaseTransitionOverlay } from '../components/animations/PhaseTransitionOverlay';
+import { SoundToggle } from '../components/animations/SoundToggle';
 import { CommunicationPanel } from '../components/room/CommunicationPanel';
 import { EditRoomModal } from '../components/room/EditRoomModal';
 import { GameActionCenter } from '../components/room/GameActionCenter';
@@ -145,6 +147,10 @@ export function RoomPage({
           </div>
         </div>
       </div>
+
+      {/* Hiệu ứng chuyển pha: phát bài, trời tối, trời sáng, người chết, thảo luận/bỏ phiếu */}
+      <PhaseTransitionOverlay roomState={roomState} />
+      <SoundToggle />
 
       <RoleDetailModal
         open={roleModalOpen}
