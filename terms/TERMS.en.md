@@ -1,18 +1,20 @@
 # Terms of Use - Ma Soi Online
 
-Last updated: [12/09/2026]
+Last updated: December 11, 2026
 
 ## 1. Accepting these terms
 
 By joining a room and playing Ma Soi Online, you agree to these terms. If you do not agree, please do not use the game.
 
-## 2. No account needed
+## 2. Your account
 
-The game has no sign-up or login. You only type a display name to join a room, and that name is used for the current game only.
+To play, you need to create an account with a username and a password. You are responsible for keeping your password secret, and you should not reuse a password from another site. Use only your own account. If you think someone else is using your account, contact us at the address in section 7.
 
 ## 3. Player data
 
-We do not store any personal information about players. Display names, roles, and chat messages exist only while a game is running and are gone when the room closes. Please do not put your real name, phone number, address, or other private details in your display name or in the chat.
+We store your username and password so you can log in again. Your password is hashed before it is saved, so the developers cannot see the original password. We do not sell or share this data with anyone else. Roles and chat messages exist only while a game is running and are gone when the room closes. Please do not use your real name as your username, and do not put your phone number, address, or other private details in the chat.
+
+The game does not have a way to delete your account yet. These terms will be updated when that option is added.
 
 ## 4. Rules for players
 
@@ -22,7 +24,7 @@ Treat other players with respect. You may not:
 - spam the chat to disrupt a game;
 - use tools, game bugs, or outside chat to find out other players' roles.
 
-The room host can remove a player who breaks these rules.
+The room host can remove a player who breaks these rules. Accounts that break them repeatedly may be banned.
 
 ## 5. Limits of responsibility
 
@@ -34,4 +36,4 @@ These terms may be updated. The latest update date is shown at the top of this p
 
 ## 7. Contact
 
-For questions or bug reports, contact us at: [leminhdat08102007@gmail.com]
+For questions or bug reports, contact us at: leminhdat08102007@gmail.com
