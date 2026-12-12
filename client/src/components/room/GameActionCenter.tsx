@@ -23,6 +23,7 @@ import { getFactionWinLabel, getRoleName, isDayPhaseClient, isNightPhaseClient }
 
 interface GameActionCenterProps {
   roomState: SanitizedRoomState;
+  section?: 'all' | 'prompt' | 'info';
   dayTargetArmed?: boolean;
   onToggleDayTargetArmed?: () => void;
   onNightAction: (payload: {
@@ -44,6 +45,7 @@ interface GameActionCenterProps {
 
 export function GameActionCenter({
   roomState,
+  section = 'all',
   dayTargetArmed = false,
   onToggleDayTargetArmed,
   onNightAction,
@@ -81,10 +83,23 @@ export function GameActionCenter({
   // Kết quả soi của Tiên Tri (có verdict) giờ hiện bằng 👍/👎 trên thẻ người chơi, không ghi chú ở đây nữa
   const investigationNotes = roomState.seerHistory.filter((item) => !item.verdict);
 
+  const showPromptBlocks = section === 'all' || section === 'prompt';
+  const showInfoBlocks = section === 'all' || section === 'info';
+  const hasDayVotingBanner =
+    roomState.phase === 'DAY_VOTING' &&
+    roomState.myIsAlive &&
+    !roomState.myIsModerator &&
+    !roomState.myIsSpectator;
+  const hasPromptContent =
+    Boolean(prompt) || Boolean(dayPrompt && !dayPrompt.alreadyUsedToday) || hasDayVotingBanner;
+
+  if (section === 'prompt' && !hasPromptContent) {
+    return null;
+  }
+
   return (
-    // flex + order-first: các bảng cần thao tác (đêm / bỏ phiếu / kỹ năng) luôn nằm trên cùng
     <div className="flex flex-col gap-4">
-      {roomState.myIsSpectator && (
+      {showInfoBlocks && roomState.myIsSpectator && (
         <div
           className={`rounded-2xl border px-4 py-3 text-xs ${
             isDay
@@ -98,7 +113,7 @@ export function GameActionCenter({
       )}
 
       {/* Thẻ vai trò cá nhân */}
-      {myRoleDef && !roomState.myIsModerator && (
+      {showInfoBlocks && myRoleDef && !roomState.myIsModerator && (
         <div
           className={`rounded-2xl border p-4 ${
             isDay
@@ -204,34 +219,36 @@ export function GameActionCenter({
       )}
 
       {/* Bảng thông báo Quản trò */}
-      <div
-        className={`rounded-2xl border p-4 ${
-          isDay ? 'border-slate-200 bg-white shadow-sm' : 'border-white/10 bg-slate-900/70'
-        }`}
-      >
+      {showInfoBlocks && (
         <div
-          className={`mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider ${
-            isDay ? 'text-amber-600' : 'text-amber-300'
+          className={`rounded-2xl border p-4 ${
+            isDay ? 'border-slate-200 bg-white shadow-sm' : 'border-white/10 bg-slate-900/70'
           }`}
         >
-          <Sparkles className="h-3.5 w-3.5" />
-          <span>Diễn biến ván đấu</span>
+          <div
+            className={`mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider ${
+              isDay ? 'text-amber-600' : 'text-amber-300'
+            }`}
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            <span>Diễn biến ván đấu</span>
+          </div>
+          <div
+            className={`max-h-32 space-y-1 overflow-y-auto pr-1 text-xs ${
+              isDay ? 'text-slate-700' : 'text-slate-200'
+            }`}
+          >
+            {roomState.systemAnnouncements.map((msg, index) => (
+              <div key={index} className="leading-relaxed">
+                {msg}
+              </div>
+            ))}
+          </div>
         </div>
-        <div
-          className={`max-h-32 space-y-1 overflow-y-auto pr-1 text-xs ${
-            isDay ? 'text-slate-700' : 'text-slate-200'
-          }`}
-        >
-          {roomState.systemAnnouncements.map((msg, index) => (
-            <div key={index} className="leading-relaxed">
-              {msg}
-            </div>
-          ))}
-        </div>
-      </div>
+      )}
 
       {/* Kỹ năng Ban Ngày Đợt 2 (Xạ Thủ, Thị Trưởng, Hoa Bé Con, Hòa Bình, Thợ Rèn, Sói Hắc Ám) */}
-      {dayPrompt && !dayPrompt.alreadyUsedToday && (
+      {showPromptBlocks && dayPrompt && !dayPrompt.alreadyUsedToday && (
         <div
           className={`order-first space-y-3 rounded-2xl border p-4 ${
             isDay
@@ -287,7 +304,7 @@ export function GameActionCenter({
       )}
 
       {/* Bảng thao tác ban đêm / Thợ Săn trên máy người chơi */}
-      {prompt && (
+      {showPromptBlocks && prompt && (
         <div
           className={`order-first space-y-3 rounded-2xl border p-4 sm:p-5 ${
             isDay
@@ -509,14 +526,14 @@ export function GameActionCenter({
       )}
 
       {/* Màn hình chờ ban đêm cho người đang ngủ */}
-      {isNightPhaseClient(roomState.phase) && !prompt && !roomState.myIsModerator && (
+      {showInfoBlocks && isNightPhaseClient(roomState.phase) && !prompt && !roomState.myIsModerator && (
         <div className="rounded-2xl border border-white/10 bg-slate-950/60 p-5 text-center text-xs text-slate-400">
           🌙 Màn đêm yên tĩnh... Có một số người đang bí mật làm gì đó.
         </div>
       )}
 
       {/* Nút Tiến hành bỏ phiếu sớm trong lúc thảo luận sáng */}
-      {roomState.phase === 'DAY_SPEAKING' && (
+      {showInfoBlocks && roomState.phase === 'DAY_SPEAKING' && (
         <div
           className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 ${
             isDay
@@ -557,7 +574,7 @@ export function GameActionCenter({
       )}
 
       {/* Bảng Bỏ phiếu ban ngày */}
-      {roomState.phase === 'DAY_VOTING' && roomState.myIsAlive && !roomState.myIsModerator && (
+      {showPromptBlocks && hasDayVotingBanner && (
         <div
           className={`order-first flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3.5 ${
             isDay
@@ -584,7 +601,7 @@ export function GameActionCenter({
                   (bấm trực tiếp vào thẻ khác để đổi).
                 </>
               ) : (
-                '👆 Bấm trực tiếp vào thẻ người chơi để bỏ phiếu (tự chốt khi hết giờ).'
+                '👆 Bấm trực tiếp vào thẻ người chơi để bỏ phiếu người tình nghi (tự chốt khi hết giờ).'
               )}
             </p>
           </div>
@@ -598,14 +615,14 @@ export function GameActionCenter({
                   : 'border-white/15 bg-white/5 text-slate-300 hover:bg-white/10'
               }`}
             >
-              Bỏ phiếu trắng
+              Bỏ chọn (phiếu trắng)
             </button>
           )}
         </div>
       )}
 
       {/* Bảng Điều Khiển cho Quản Trò đứng ngoài quan sát */}
-      {roomState.myIsModerator && roomState.phase !== 'LOBBY' && (
+      {showInfoBlocks && roomState.myIsModerator && roomState.phase !== 'LOBBY' && (
         <div
           className={`order-first space-y-4 rounded-2xl border p-5 ${
             isDay
@@ -674,7 +691,7 @@ export function GameActionCenter({
       )}
 
       {/* Bảng Tổng Kết Trận Đấu */}
-      {roomState.phase === 'GAME_OVER' && roomState.gameOverSummary && (
+      {showInfoBlocks && roomState.phase === 'GAME_OVER' && roomState.gameOverSummary && (
         <div className="rounded-2xl border border-emerald-400/35 bg-gradient-to-br from-slate-900 to-indigo-950/50 p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">

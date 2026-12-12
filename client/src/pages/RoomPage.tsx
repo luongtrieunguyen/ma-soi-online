@@ -295,9 +295,9 @@ export function RoomPage({
 
         <div className="grid gap-4 lg:grid-cols-12">
           <div ref={mainColumnRef} className="scroll-mt-4 space-y-4 lg:col-span-8">
-            {!needsAction && playerGrid}
             <GameActionCenter
               roomState={effectiveState}
+              section="prompt"
               dayTargetArmed={isDayTargetArmed}
               onToggleDayTargetArmed={() => setDayTargetArmed(!isDayTargetArmed)}
               onNightAction={onNightAction}
@@ -309,7 +309,21 @@ export function RoomPage({
               onOpenEditRoles={() => setEditModalState({ open: true, tab: 'roles' })}
               onLeaveRoom={onLeaveRoom}
             />
-            {needsAction && playerGrid}
+            {playerGrid}
+            <GameActionCenter
+              roomState={effectiveState}
+              section="info"
+              dayTargetArmed={isDayTargetArmed}
+              onToggleDayTargetArmed={() => setDayTargetArmed(!isDayTargetArmed)}
+              onNightAction={onNightAction}
+              onDayAction={onDayAction}
+              onVote={onVote}
+              onToggleSkipSpeaking={onToggleSkipSpeaking}
+              onModAdvancePhase={onModAdvancePhase}
+              onPlayAgain={onPlayAgain}
+              onOpenEditRoles={() => setEditModalState({ open: true, tab: 'roles' })}
+              onLeaveRoom={onLeaveRoom}
+            />
           </div>
 
           <div className="lg:col-span-4">
