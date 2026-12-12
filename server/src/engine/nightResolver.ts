@@ -1,4 +1,4 @@
-import { ROLE_MAP } from '../../../shared/index';
+import { ROLE_MAP, type SeerVerdict } from '../../../shared/index';
 import type { InternalPlayerState, InternalRoomState } from '../rooms/types';
 import type { DeathEventInput } from './deathResolver';
 import { assignRoleToPlayer } from './roleDealer';
@@ -33,6 +33,15 @@ function getEffectiveSeerFactionLabel(
     return 'Phe Độc Lập / Solo';
   }
   return 'Phe Dân Làng';
+}
+
+/** Kết quả soi dạng có cấu trúc (cùng logic với nhãn ở trên) để client hiện hiệu ứng 👍/👎 */
+function getSeerVerdict(target: InternalPlayerState): SeerVerdict {
+  if (target.shamanFramedTonight) return 'wolf';
+  if (target.roleId === 'hidden_wolf') return 'villager';
+  if (target.effectiveFaction === 'WEREWOLF' || target.roleId === 'lone_wolf') return 'wolf';
+  if (target.effectiveFaction === 'SOLO') return 'solo';
+  return 'villager';
 }
 
 function consumeCharge(player: InternalPlayerState, key: string): boolean {
@@ -142,7 +151,12 @@ export function resolveNightMainEffects(room: InternalRoomState): NightMainEffec
       }
     } else if (p.roleId === 'seer' && target) {
       const label = getEffectiveSeerFactionLabel(room, target);
-      p.seerHistory.push({ night: room.dayNumber, targetUserId: target.userId, resultLabel: label });
+      p.seerHistory.push({
+        night: room.dayNumber,
+        targetUserId: target.userId,
+        resultLabel: label,
+        verdict: getSeerVerdict(target),
+      });
     } else if (p.roleId === 'fortune_teller' && target) {
       const aura =
         target.effectiveFaction === 'VILLAGER'

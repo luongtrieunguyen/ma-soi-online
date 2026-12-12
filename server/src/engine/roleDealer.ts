@@ -76,6 +76,7 @@ export function assignRoleToPlayer(
   player.effectiveFaction = baseFaction;
   player.nightChatGroup = roleDef?.nightChatGroup ?? null;
   player.isAlive = true;
+  player.deathInfo = null;
   player.votedForUserId = null;
   player.seerHistory = [];
   player.privateNotices = [];

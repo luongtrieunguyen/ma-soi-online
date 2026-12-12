@@ -14,6 +14,39 @@ export type GamePhase =
   | 'DAY_VOTING'
   | 'GAME_OVER';
 
+/** Nguyên nhân tử vong (server ghi lại, chỉ gửi cho chính người chết) */
+export type DeathCause =
+  | 'wolf_bite'
+  | 'witch_poison'
+  | 'hunter_shot'
+  | 'lynch'
+  | 'lone_wolf'
+  | 'lover_suicide'
+  | 'jailer_execute'
+  | 'priest_water'
+  | 'gunner_shot'
+  | 'solo_kill'
+  | 'trap_kill'
+  | 'revenge_link'
+  | 'delayed_effect';
+
+export interface MyDeathInfo {
+  cause: DeathCause;
+  dayNumber: number;
+  /** Mã duy nhất cho mỗi lần chết — client dùng để biết khi nào cần phát hiệu ứng */
+  seq: number;
+}
+
+/** Kết quả soi của Tiên Tri: wolf = phe Sói, villager = phe Dân, solo = phe độc lập */
+export type SeerVerdict = 'wolf' | 'villager' | 'solo';
+
+export interface SeerHistoryEntry {
+  night: number;
+  targetUserId: string;
+  resultLabel: string;
+  verdict?: SeerVerdict;
+}
+
 export type ChatChannelType =
   | 'public'
   | 'werewolf'
@@ -154,7 +187,9 @@ export interface SanitizedRoomState {
   skipSpeakingAgreedUserIds: string[];
   skipSpeakingRequiredCount: number;
   privateNotices: string[];
-  seerHistory: Array<{ night: number; targetUserId: string; resultLabel: string }>;
+  seerHistory: SeerHistoryEntry[];
+  /** Chỉ có khi người xem đã chết: nguyên nhân cái chết của chính họ */
+  myDeath?: MyDeathInfo;
   systemAnnouncements: string[];
   /** Người chết trong đêm vừa qua — dùng cho hiệu ứng thông báo lúc trời sáng */
   recentDeathUserIds?: string[];

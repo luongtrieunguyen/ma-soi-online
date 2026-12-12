@@ -1,4 +1,6 @@
 import type {
+  MyDeathInfo,
+  SeerHistoryEntry,
   ChatMessage,
   FactionWinId,
   GameOverSummary,
@@ -33,7 +35,9 @@ export interface InternalPlayerState {
 
   // Role-specific runtime flags (Wave 1 + Wave 2)
   votedForUserId: string | null;
-  seerHistory: Array<{ night: number; targetUserId: string; resultLabel: string }>;
+  seerHistory: SeerHistoryEntry[];
+  /** Nguyên nhân chết (null nếu còn sống) — chỉ gửi cho chính người này */
+  deathInfo: MyDeathInfo | null;
   privateNotices: string[];
   nightActionDone: boolean;
   nightSelectedTargets: string[];

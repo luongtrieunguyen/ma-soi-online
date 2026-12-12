@@ -64,7 +64,7 @@ function Owl({ reduceMotion }: { reduceMotion: boolean }) {
 
 export function NightFallScene({ dayNumber, reduceMotion }: NightFallSceneProps) {
   useEffect(() => {
-    const t = window.setTimeout(() => playSound('owl', 0.6), 300);
+    const t = window.setTimeout(() => playSound('crickets', 0.55), 200);
     return () => window.clearTimeout(t);
   }, []);
 

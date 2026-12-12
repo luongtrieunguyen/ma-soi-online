@@ -1023,7 +1023,10 @@ export class GameEngine {
     const lynchWinCheck = checkWinCondition(room, { lynchedUserId });
     if (lynchWinCheck.hasWinner) {
       const lynchedPlayer = room.players.get(lynchedUserId);
-      if (lynchedPlayer) lynchedPlayer.isAlive = false;
+      if (lynchedPlayer) {
+        lynchedPlayer.isAlive = false;
+        lynchedPlayer.deathInfo = { cause: 'lynch', dayNumber: room.dayNumber, seq: Date.now() };
+      }
       room.systemAnnouncements.push(`🃏 ${lynchWinCheck.reason}`);
       this.finishGame(room, lynchWinCheck);
       return;

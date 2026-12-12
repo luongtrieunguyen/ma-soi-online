@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type {
   ChatChannelType,
   ChatMessage,
@@ -77,6 +77,24 @@ export function RoomPage({
   ).length;
   const isDay = isDayPhaseClient(roomState.phase);
 
+  // Khi người chơi cần thao tác (hành động đêm / bỏ phiếu), đưa bảng thao tác lên trên
+  // danh sách người chơi và cuộn tới đó — không phải lướt lên lướt xuống tìm nút.
+  const needsAction =
+    (Boolean(roomState.nightPrompt) && !roomState.nightPrompt?.alreadySubmitted) ||
+    (roomState.phase === 'DAY_VOTING' &&
+      roomState.myIsAlive &&
+      !roomState.myIsModerator &&
+      !roomState.myIsSpectator);
+  const mainColumnRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!needsAction) return;
+    mainColumnRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [needsAction, roomState.phase]);
+
+  const playerGrid = (
+    <PlayerGrid roomState={roomState} onForceMute={onForceMute} onKickPlayer={onKickPlayer} />
+  );
+
   return (
     <div
       className={`min-h-screen px-4 py-5 transition-colors duration-500 sm:px-6 ${
@@ -107,12 +125,8 @@ export function RoomPage({
         )}
 
         <div className="grid gap-4 lg:grid-cols-12">
-          <div className="space-y-4 lg:col-span-8">
-            <PlayerGrid
-              roomState={roomState}
-              onForceMute={onForceMute}
-              onKickPlayer={onKickPlayer}
-            />
+          <div ref={mainColumnRef} className="scroll-mt-4 space-y-4 lg:col-span-8">
+            {!needsAction && playerGrid}
             <GameActionCenter
               roomState={roomState}
               onNightAction={onNightAction}
@@ -124,6 +138,7 @@ export function RoomPage({
               onOpenEditRoles={() => setEditModalState({ open: true, tab: 'roles' })}
               onLeaveRoom={onLeaveRoom}
             />
+            {needsAction && playerGrid}
           </div>
 
           <div className="lg:col-span-4">

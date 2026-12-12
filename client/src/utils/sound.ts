@@ -1,10 +1,10 @@
 // Phát âm thanh hiệu ứng. File nằm trong client/public/sounds/ — muốn đổi tiếng
 // chỉ cần thay file cùng tên (mp3).
-export type SoundName = 'rooster' | 'owl';
+export type SoundName = 'rooster' | 'crickets';
 
 const SOUND_SRC: Record<SoundName, string> = {
   rooster: '/sounds/rooster.mp3',
-  owl: '/sounds/owl.mp3',
+  crickets: '/sounds/crickets.mp3',
 };
 
 const MUTE_KEY = 'masoi:sound-muted';

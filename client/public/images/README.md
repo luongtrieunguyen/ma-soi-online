@@ -14,7 +14,7 @@
 - Chỉ dùng ảnh tự vẽ / CC0 / tự tạo bằng AI — không lấy ảnh từ bộ bài thương mại.
 
 ## Âm thanh hiệu ứng (`client/public/sounds/`)
-- `rooster.mp3` (trời sáng), `owl.mp3` (trời tối) — được tổng hợp bằng `tools/gen_sounds.py`.
+- `rooster.mp3` (trời sáng), `crickets.mp3` (tiếng ve lúc trời tối) — được tổng hợp bằng `tools/gen_sounds.py`.
 - Muốn tiếng thật hơn: thay bằng file CC0 cùng tên (ví dụ từ pixabay.com/sound-effects).
 
 - `roles/`: Ảnh lá bài từng nhân vật.

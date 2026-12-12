@@ -322,6 +322,11 @@ export function serializeRoomForUser(
     viewableChatChannels: getViewableChatChannelsForPlayer(room, viewer),
   };
 
+  // Nguyên nhân chết: CHỈ gửi cho chính người chết, người khác không thấy
+  if (!viewer.isAlive && viewer.deathInfo && room.phase !== 'LOBBY') {
+    state.myDeath = viewer.deathInfo;
+  }
+
   if (viewer.isSpectatorModerator) {
     const tracker = buildModeratorTracker(room);
     if (tracker) state.moderatorTracker = tracker;

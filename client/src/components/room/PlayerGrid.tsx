@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Crown, Heart, Mic, MicOff, Skull, UserX, Vote, WifiOff } from 'lucide-react';
-import type { RoomPlayerView, SanitizedRoomState } from '@shared/index';
+import { CircleHelp, Crown, Heart, Mic, MicOff, Skull, ThumbsDown, ThumbsUp, UserX, Vote, WifiOff } from 'lucide-react';
+import type { RoomPlayerView, SanitizedRoomState, SeerVerdict } from '@shared/index';
 import { getAvatarGradient, getRoleName, isDayPhaseClient } from '../../utils/roleHelpers';
 
 interface PlayerGridProps {
@@ -24,6 +24,12 @@ export function PlayerGrid({ roomState, onForceMute, onKickPlayer }: PlayerGridP
   );
   const isDay = isDayPhaseClient(roomState.phase);
 
+  // Kết quả soi của Tiên Tri (chỉ người soi nhận được dữ liệu này): người → kết quả mới nhất
+  const seerVerdicts = new Map<string, SeerVerdict>();
+  for (const item of roomState.seerHistory) {
+    if (item.verdict) seerVerdicts.set(item.targetUserId, item.verdict);
+  }
+
   const renderCard = (player: RoomPlayerView) => {
     const isMe = player.userId === roomState.myUserId;
     const micSecLeft =
@@ -34,6 +40,7 @@ export function PlayerGrid({ roomState, onForceMute, onKickPlayer }: PlayerGridP
     return (
       <div
         key={player.userId}
+        data-player-card={player.userId}
         className={`relative flex flex-col justify-between rounded-2xl border p-3.5 transition ${
           !player.isAlive && !player.isSpectatorModerator
             ? isDay
@@ -133,6 +140,9 @@ export function PlayerGrid({ roomState, onForceMute, onKickPlayer }: PlayerGridP
               >
                 {getRoleName(player.revealedRoleId)}
               </span>
+            )}
+            {seerVerdicts.has(player.userId) && (
+              <SeerVerdictBadge verdict={seerVerdicts.get(player.userId)!} />
             )}
             {player.isWolfTeammate && (
               <span
@@ -277,5 +287,28 @@ export function PlayerGrid({ roomState, onForceMute, onKickPlayer }: PlayerGridP
         </div>
       )}
     </div>
+  );
+}
+
+/** 👍 đỏ = phe Sói · 👎 xanh lá = phe Dân · ? tím = phe độc lập */
+function SeerVerdictBadge({ verdict }: { verdict: SeerVerdict }) {
+  if (verdict === 'wolf') {
+    return (
+      <span title="Tiên Tri soi: phe Sói" className="inline-flex items-center gap-1 rounded-lg bg-red-500 px-2 py-0.5 text-[10px] font-bold text-white">
+        <ThumbsUp className="h-3 w-3" /> Sói
+      </span>
+    );
+  }
+  if (verdict === 'villager') {
+    return (
+      <span title="Tiên Tri soi: phe Dân" className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-2 py-0.5 text-[10px] font-bold text-white">
+        <ThumbsDown className="h-3 w-3" /> Dân
+      </span>
+    );
+  }
+  return (
+    <span title="Tiên Tri soi: phe độc lập" className="inline-flex items-center gap-1 rounded-lg bg-purple-500 px-2 py-0.5 text-[10px] font-bold text-white">
+      <CircleHelp className="h-3 w-3" /> Độc lập
+    </span>
   );
 }

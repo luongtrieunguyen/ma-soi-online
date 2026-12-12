@@ -1,22 +1,11 @@
-import { ROLE_MAP } from '../../../shared/index';
+import { ROLE_MAP, type DeathCause } from '../../../shared/index';
 import type { InternalRoomState } from '../rooms/types';
 import { voiceController } from '../voice/voiceController';
 import { assignRoleToPlayer } from './roleDealer';
 
-export type DeathCause =
-  | 'wolf_bite'
-  | 'witch_poison'
-  | 'hunter_shot'
-  | 'lynch'
-  | 'lone_wolf'
-  | 'lover_suicide'
-  | 'jailer_execute'
-  | 'priest_water'
-  | 'gunner_shot'
-  | 'solo_kill'
-  | 'trap_kill'
-  | 'revenge_link'
-  | 'delayed_effect';
+export type { DeathCause };
+
+let deathSeqCounter = 0;
 
 export interface DeathEventInput {
   userId: string;
@@ -124,6 +113,8 @@ export function resolveDeaths(
 
     // Chính thức tử vong
     player.isAlive = false;
+    deathSeqCounter += 1;
+    player.deathInfo = { cause: evt.cause, dayNumber: room.dayNumber, seq: deathSeqCounter };
     deadUserIds.push(player.userId);
     voiceController.forceOffMic(room, player.userId, 'dead');
 

@@ -74,6 +74,7 @@ export function createInitialPlayerState(params: {
     nightChatGroup: null,
     votedForUserId: null,
     seerHistory: [],
+    deathInfo: null,
     privateNotices: [],
     nightActionDone: false,
     nightSelectedTargets: [],
@@ -657,6 +658,7 @@ export class RoomManager {
       player.nightChatGroup = null;
       player.votedForUserId = null;
       player.seerHistory = [];
+      player.deathInfo = null;
       player.privateNotices = [];
       player.nightActionDone = false;
       player.nightSelectedTargets = [];

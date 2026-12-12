@@ -1,7 +1,7 @@
 """Tổng hợp âm thanh hiệu ứng (không cần tải file có bản quyền).
 
 - rooster.mp3: tiếng gà gáy "ò-ó-o-o" (4 âm tiết, âm cuối kéo dài)
-- owl.mp3:     tiếng cú "hú-hù" lúc trời tối
+- crickets.mp3: tiếng ve/dế kêu lúc trời tối
 Chạy: python gen_sounds.py <thư-mục-đầu-ra>   (cần numpy + ffmpeg)
 Muốn tiếng thật hơn: thay file bằng bản ghi CC0 (pixabay.com/sound-effects) cùng tên.
 """
@@ -50,33 +50,77 @@ def silence(d):
     return np.zeros(int(d * SR))
 
 
+def bandpass(sig, lo, hi):
+    """Lọc thông dải đơn giản bằng FFT."""
+    spec = np.fft.rfft(sig)
+    freqs = np.fft.rfftfreq(len(sig), 1 / SR)
+    mask = np.exp(-((np.clip(lo - freqs, 0, None) / (lo * 0.25 + 1)) ** 2)) * np.exp(
+        -((np.clip(freqs - hi, 0, None) / (hi * 0.25 + 1)) ** 2)
+    )
+    return np.fft.irfft(spec * mask, len(sig))
+
+
+def crow_syllable(f_points, dur, rough=0.35, seed=0):
+    """Âm tiết gà gáy: cao độ theo các điểm f_points, nhiều hài âm, rung mạnh, khàn."""
+    rng = np.random.default_rng(seed)
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    xp = np.linspace(0, n - 1, len(f_points))
+    f = np.interp(np.arange(n), xp, f_points)
+    f = f * (1 + 0.03 * np.sin(2 * np.pi * 11 * t) + 0.01 * rng.normal(0, 1, n).cumsum() / np.sqrt(n))
+    phase = 2 * np.pi * np.cumsum(f) / SR
+    sig = np.zeros(n)
+    for k in range(1, 18):
+        # 2 vùng cộng hưởng (formant) ~1.3 kHz và ~3 kHz → tiếng chói, "rát cổ"
+        fk = k * f
+        gain = 1.3 * np.exp(-((fk - 1300) / 500) ** 2) + 0.9 * np.exp(-((fk - 3000) / 800) ** 2) + 0.12
+        sig += gain / k ** 0.6 * np.sin(k * phase)
+    # độ nhám: điều biên ~ 90 Hz + nhiễu lọc dải
+    sig *= 1 + rough * np.sin(2 * np.pi * 90 * t)
+    noise = bandpass(rng.normal(0, 1, n), 900, 3500) * 0.25 * rough
+    sig = sig / np.max(np.abs(sig)) + noise
+    env = envelope(n, attack=0.015, release=min(0.12, dur * 0.3))
+    return sig * env
+
+
 def rooster():
+    """Ò - ó - o - ooo: 3 tiếng ngắn đi lên, tiếng cuối dài, vút cao rồi hạ, khàn dần."""
     parts = [
-        voiced(520, 760, 700, 0.16), silence(0.04),
-        voiced(700, 900, 860, 0.17), silence(0.04),
-        voiced(860, 1050, 980, 0.20), silence(0.03),
-        voiced(980, 1120, 620, 0.95, rasp=0.22),
+        crow_syllable([480, 640, 620], 0.13, seed=1), silence(0.035),
+        crow_syllable([620, 820, 790], 0.12, seed=2), silence(0.03),
+        crow_syllable([780, 980, 960], 0.20, seed=3), silence(0.025),
+        crow_syllable([940, 1080, 1060, 1000, 880, 640], 1.05, rough=0.5, seed=4),
     ]
     sig = np.concatenate(parts)
-    # vang nhẹ
-    echo = np.zeros_like(sig)
-    d = int(0.11 * SR)
-    echo[d:] = sig[:-d] * 0.25
-    return sig + echo
+    # tiếng vọng xa ngoài sân
+    out = sig.copy()
+    for delay, gain in ((0.09, 0.22), (0.21, 0.12)):
+        d = int(delay * SR)
+        out[d:] += sig[:-d] * gain
+    return np.concatenate([out, silence(0.3)])
 
 
-def owl():
-    def hoot(f0, dur):
-        n = int(dur * SR)
-        t = np.arange(n) / SR
-        f = np.linspace(f0 * 1.05, f0 * 0.92, n)
-        ph = 2 * np.pi * np.cumsum(f) / SR
-        s = np.sin(ph) + 0.18 * np.sin(2 * ph) + 0.05 * np.random.default_rng(2).normal(0, 1, n)
-        s *= np.sin(np.pi * np.minimum(1, t / dur)) ** 1.5
-        return s
-    return np.concatenate([
-        hoot(380, 0.35), silence(0.12), hoot(360, 0.22), silence(0.06), hoot(350, 0.6),
-    ])
+def crickets(dur=3.6):
+    """Tiếng ve/dế kêu ban đêm: nhiều con, mỗi tiếng kêu là chuỗi xung ~4-5 kHz."""
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    out = np.zeros(n)
+    rng = np.random.default_rng(7)
+    for carrier, pulse_rate, chirp_every, offset, gain in (
+        (4600, 32, 0.62, 0.05, 1.0),
+        (4150, 28, 0.81, 0.33, 0.7),
+        (5100, 36, 0.47, 0.18, 0.45),
+        (3900, 25, 1.05, 0.6, 0.35),
+    ):
+        tone = np.sin(2 * np.pi * carrier * t + rng.uniform(0, 6))
+        pulses = (np.sin(2 * np.pi * pulse_rate * t) > 0.2).astype(float)
+        cyc = ((t - offset) % chirp_every) / chirp_every
+        gate = (cyc < 0.22).astype(float) * (t > offset)
+        gate = np.convolve(gate * pulses, np.ones(80) / 80, mode="same")
+        out += gain * tone * gate
+    # nền đêm rất nhỏ (gió nhẹ)
+    out += 0.04 * bandpass(rng.normal(0, 1, n), 200, 1200)
+    return out * envelope(n, attack=0.4, release=0.6)
 
 
 def save(sig, path: Path):
@@ -97,5 +141,5 @@ if __name__ == "__main__":
     out = Path(sys.argv[1])
     out.mkdir(parents=True, exist_ok=True)
     save(rooster(), out / "rooster.mp3")
-    save(owl(), out / "owl.mp3")
+    save(crickets(), out / "crickets.mp3")
     print("ok")

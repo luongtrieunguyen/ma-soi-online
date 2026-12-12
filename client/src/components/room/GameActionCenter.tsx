@@ -102,8 +102,12 @@ export function GameActionCenter({
   const getPlayerName = (userId: string | null | undefined) =>
     roomState.players.find((p) => p.userId === userId)?.displayName ?? 'Không rõ';
 
+  // Kết quả soi của Tiên Tri (có verdict) giờ hiện bằng 👍/👎 trên thẻ người chơi, không ghi chú ở đây nữa
+  const investigationNotes = roomState.seerHistory.filter((item) => !item.verdict);
+
   return (
-    <div className="space-y-4">
+    // flex + order-first: các bảng cần thao tác (đêm / bỏ phiếu / kỹ năng) luôn nằm trên cùng
+    <div className="flex flex-col gap-4">
       {roomState.myIsSpectator && (
         <div
           className={`rounded-2xl border px-4 py-3 text-xs ${
@@ -174,7 +178,7 @@ export function GameActionCenter({
             </button>
           </div>
 
-          {!hideRole && roomState.seerHistory.length > 0 && (
+          {!hideRole && investigationNotes.length > 0 && (
             <div
               className={`mt-3 border-t pt-2.5 text-xs ${
                 isDay ? 'border-slate-200' : 'border-white/10'
@@ -184,7 +188,7 @@ export function GameActionCenter({
                 Lịch sử soi bài / Điều tra:
               </div>
               <div className="flex flex-wrap gap-2">
-                {roomState.seerHistory.map((item, idx) => (
+                {investigationNotes.map((item, idx) => (
                   <span
                     key={`${item.night}-${item.targetUserId}-${idx}`}
                     className={`rounded-lg px-2.5 py-1 ${
@@ -253,7 +257,7 @@ export function GameActionCenter({
       {/* Kỹ năng Ban Ngày Đợt 2 (Xạ Thủ, Thị Trưởng, Hoa Bé Con, Hòa Bình, Thợ Rèn, Sói Hắc Ám) */}
       {dayPrompt && !dayPrompt.alreadyUsedToday && (
         <div
-          className={`space-y-3 rounded-2xl border p-4 ${
+          className={`order-first space-y-3 rounded-2xl border p-4 ${
             isDay
               ? 'border-sky-300 bg-sky-50/90 shadow-sm'
               : 'border-sky-400/35 bg-sky-950/30'
@@ -319,7 +323,7 @@ export function GameActionCenter({
       {/* Bảng thao tác ban đêm / Thợ Săn trên máy người chơi */}
       {prompt && (
         <div
-          className={`space-y-4 rounded-2xl border p-5 ${
+          className={`order-first space-y-4 rounded-2xl border p-5 ${
             isDay
               ? 'border-indigo-300 bg-indigo-50/90 shadow-sm'
               : 'border-indigo-400/40 bg-indigo-950/40'
@@ -578,7 +582,7 @@ export function GameActionCenter({
       {/* Bảng Bỏ phiếu ban ngày */}
       {roomState.phase === 'DAY_VOTING' && roomState.myIsAlive && !roomState.myIsModerator && (
         <div
-          className={`space-y-3 rounded-2xl border p-5 ${
+          className={`order-first space-y-3 rounded-2xl border p-5 ${
             isDay
               ? 'border-amber-300 bg-amber-50/90 shadow-sm'
               : 'border-amber-400/35 bg-amber-950/20'
@@ -645,7 +649,7 @@ export function GameActionCenter({
       {/* Bảng Điều Khiển cho Quản Trò đứng ngoài quan sát */}
       {roomState.myIsModerator && roomState.phase !== 'LOBBY' && (
         <div
-          className={`space-y-4 rounded-2xl border p-5 ${
+          className={`order-first space-y-4 rounded-2xl border p-5 ${
             isDay
               ? 'border-amber-300 bg-white shadow-sm'
               : 'border-amber-500/35 bg-slate-900/90'
