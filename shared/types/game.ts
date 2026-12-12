@@ -135,7 +135,9 @@ export interface NightActionPrompt {
     | 'wolf_vote'
     | 'skip_only';
   validTargetIds: string[];
-  bittenVictimId?: string | null; // Dành riêng cho Phù Thủy
+  bittenVictimId?: string | null; // Dành riêng cho Phù Thủy (nạn nhân đầu tiên)
+  bittenVictimIds?: string[]; // Toàn bộ nạn nhân chết trực tiếp trong pha chính
+  healableVictimIds?: string[]; // Danh sách nạn nhân Phù Thủy được phép cứu
   canUseHeal?: boolean;
   canUsePoison?: boolean;
   actionModes?: Array<{ id: string; label: string; minTargets: number; maxTargets: number }>;
@@ -143,6 +145,7 @@ export interface NightActionPrompt {
   selectedTargetIds: string[];
   selectedActionMode?: string | null;
   witchHealSelected?: boolean;
+  witchHealTargetId?: string | null;
   chosenFaction?: FactionWinId | null;
 }
 

@@ -49,6 +49,7 @@ export interface ClientToServerEvents {
       actionMode?: string;
       witchAction?: 'heal' | 'poison' | 'both' | 'none';
       healVictim?: boolean;
+      healTargetId?: string | null;
       poisonTargetId?: string | null;
       chosenFaction?: 'VILLAGER' | 'WEREWOLF';
     },

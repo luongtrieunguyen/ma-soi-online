@@ -83,6 +83,7 @@ export function createInitialPlayerState(params: {
     nightSelectedTargets: [],
     nightActionMode: null,
     nightWitchHeal: false,
+    nightWitchHealTargetId: null,
     dayActionUsedToday: false,
     roleCharges: {},
     witchHealAvailable: false,
@@ -238,6 +239,7 @@ export class RoomManager {
       ],
       startedAt: null,
       pendingWolfVictimId: null,
+      pendingNightVictimIds: null,
       wolfVotes: {},
       wolfDoubleKillTonight: false,
       villagerSkillsDisabled: false,
@@ -693,6 +695,7 @@ export class RoomManager {
     room.actionLocked = false;
     room.startedAt = null;
     room.pendingWolfVictimId = null;
+    room.pendingNightVictimIds = null;
     room.wolfVotes = {};
     room.wolfDoubleKillTonight = false;
     room.villagerSkillsDisabled = false;
@@ -742,6 +745,7 @@ export class RoomManager {
       player.nightSelectedTargets = [];
       player.nightActionMode = null;
       player.nightWitchHeal = false;
+      player.nightWitchHealTargetId = null;
       player.dayActionUsedToday = false;
       player.roleCharges = {};
       player.witchHealAvailable = false;

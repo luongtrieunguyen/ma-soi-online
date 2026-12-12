@@ -79,8 +79,9 @@ function collectLockedActionEffects(
       items.push({ kind: 'bodyguard', targetUserId: prompt.selectedTargetIds[0] });
     }
   } else if (prompt.roleId === 'witch') {
-    if (prompt.witchHealSelected && prompt.bittenVictimId) {
-      items.push({ kind: 'witch_heal', targetUserId: prompt.bittenVictimId });
+    const healTarget = prompt.witchHealTargetId ?? prompt.bittenVictimId;
+    if (prompt.witchHealSelected && healTarget) {
+      items.push({ kind: 'witch_heal', targetUserId: healTarget });
     }
     if (prompt.selectedTargetIds[0]) {
       items.push({ kind: 'witch_poison', targetUserId: prompt.selectedTargetIds[0] });

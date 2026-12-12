@@ -248,6 +248,8 @@ export function serializeRoomForUser(
         ...rawNightPrompt,
         selectedActionMode: rawNightPrompt.selectedActionMode ?? viewer.nightActionMode,
         witchHealSelected: rawNightPrompt.witchHealSelected ?? viewer.nightWitchHeal,
+        witchHealTargetId:
+          rawNightPrompt.witchHealTargetId ?? viewer.nightWitchHealTargetId,
         chosenFaction:
           rawNightPrompt.roleId === 'cursed_wolf' && viewer.nightActionDone
             ? viewer.effectiveFaction

@@ -397,3 +397,266 @@ export function resolveNightMainEffects(room: InternalRoomState): NightMainEffec
     infectedWolfVictim,
   };
 }
+
+/**
+ * Dự đoán thuần (không ghi đè state) danh sách nạn nhân chết trực tiếp trong pha NIGHT_MAIN
+ * để hiển thị ở pha NIGHT_WITCH. Không bao gồm cái chết gián tiếp (Thợ Săn kéo, Cặp Đôi...).
+ */
+export function computePendingNightVictimIds(
+  room: InternalRoomState,
+  options: {
+    extraWolfVictimId?: string | null;
+    whiteWolfKillTargetId?: string | null;
+  } = {},
+): string[] {
+  const overlapProtection = Boolean(room.settings.roleRules.witch_overlap_protection);
+  const blockedIds = new Set<string>();
+  const protectedUserIds = new Set<string>();
+  const jailedUserIds = new Set<string>();
+  const guardianWolfProtectedIds = new Set<string>();
+  const directEvents: DeathEventInput[] = [];
+  let berserkPierce = false;
+  let kittenInfect = false;
+
+  // Stage 1: Khống chế & xử tử ngục (chỉ đọc)
+  for (const p of room.players.values()) {
+    if (!p.isAlive || p.isSpectatorModerator) continue;
+
+    if (p.roleId === 'jailer' && p.jailTargetUserId) {
+      jailedUserIds.add(p.jailTargetUserId);
+      blockedIds.add(p.jailTargetUserId);
+      if (p.nightActionMode === 'jail_execute' && (p.roleCharges.execute ?? 0) > 0) {
+        directEvents.push({ userId: p.jailTargetUserId, cause: 'jailer_execute' });
+      }
+    }
+
+    if (
+      p.roleId === 'nightmare_wolf' &&
+      p.nightActionMode === 'nightmare' &&
+      p.nightSelectedTargets[0] &&
+      (p.roleCharges.nightmare ?? 0) > 0
+    ) {
+      blockedIds.add(p.nightSelectedTargets[0]);
+    }
+
+    if (
+      p.roleId === 'curse_caster_wolf' &&
+      p.nightActionMode === 'curse_block' &&
+      p.nightSelectedTargets[0]
+    ) {
+      blockedIds.add(p.nightSelectedTargets[0]);
+    }
+  }
+
+  // Stage 2: Bảo vệ & Nước thánh (chỉ đọc)
+  for (const p of room.players.values()) {
+    if (!p.isAlive || p.isSpectatorModerator) continue;
+    const isBlocked =
+      blockedIds.has(p.userId) || (room.villagerSkillsDisabled && p.effectiveFaction === 'VILLAGER');
+    if (isBlocked) continue;
+
+    const targetId = p.nightSelectedTargets[0];
+    const target = targetId ? room.players.get(targetId) : undefined;
+
+    if ((p.roleId === 'bodyguard' || p.roleId === 'doctor') && targetId) {
+      protectedUserIds.add(targetId);
+    } else if (
+      (p.roleId === 'night_watchman' || p.roleId === 'butcher') &&
+      targetId &&
+      (p.roleCharges.protect ?? 0) > 0
+    ) {
+      protectedUserIds.add(targetId);
+    } else if (
+      p.roleId === 'guardian_wolf' &&
+      p.nightActionMode === 'guardian_wolf_protect' &&
+      targetId
+    ) {
+      guardianWolfProtectedIds.add(targetId);
+    } else if (p.roleId === 'prostitute' && target) {
+      protectedUserIds.add(p.userId);
+      if (target.effectiveFaction === 'WEREWOLF' || target.roleId === 'lone_wolf') {
+        directEvents.push({ userId: p.userId, cause: 'wolf_bite' });
+      }
+    } else if (p.roleId === 'santa' && target && target.effectiveFaction === 'VILLAGER') {
+      protectedUserIds.add(target.userId);
+    } else if (
+      p.roleId === 'priest' &&
+      p.nightActionMode === 'holy_water' &&
+      target &&
+      (p.roleCharges.holy_water ?? 0) > 0
+    ) {
+      if (target.effectiveFaction === 'WEREWOLF' || target.roleId === 'lone_wolf') {
+        directEvents.push({ userId: target.userId, cause: 'priest_water' });
+      } else {
+        directEvents.push({ userId: p.userId, cause: 'priest_water' });
+      }
+    }
+  }
+
+  // Stage 3: Sói biến thể & Solo giết trực tiếp (chỉ đọc)
+  for (const p of room.players.values()) {
+    if (!p.isAlive || p.isSpectatorModerator || blockedIds.has(p.userId)) continue;
+
+    if (
+      p.roleId === 'berserk_wolf' &&
+      p.nightActionMode === 'berserk_bite' &&
+      (p.roleCharges.berserk ?? 0) > 0
+    ) {
+      berserkPierce = true;
+    }
+    if (
+      p.roleId === 'kitten_wolf' &&
+      p.nightActionMode === 'kitten_infect' &&
+      (p.roleCharges.infect ?? 0) > 0
+    ) {
+      kittenInfect = true;
+    }
+
+    if (p.roleId === 'serial_killer' && p.nightSelectedTargets[0]) {
+      directEvents.push({ userId: p.nightSelectedTargets[0], cause: 'solo_kill' });
+    }
+
+    if (p.roleId === 'arsonist' && p.nightActionMode === 'ignite') {
+      for (const target of room.players.values()) {
+        if (target.isAlive && target.dousedByArsonist) {
+          directEvents.push({ userId: target.userId, cause: 'solo_kill' });
+        }
+      }
+    }
+
+    if (
+      p.roleId === 'cannibal' &&
+      p.nightActionMode !== 'starve' &&
+      p.nightSelectedTargets.length > 0
+    ) {
+      for (const tid of p.nightSelectedTargets) {
+        directEvents.push({ userId: tid, cause: 'solo_kill' });
+      }
+    }
+
+    if (p.roleId === 'cult_leader' && p.nightSelectedTargets[0]) {
+      const target = room.players.get(p.nightSelectedTargets[0]);
+      if (
+        target &&
+        target.isAlive &&
+        (target.effectiveFaction === 'WEREWOLF' || target.roleId === 'lone_wolf')
+      ) {
+        directEvents.push({ userId: p.userId, cause: 'wolf_bite' });
+      }
+    }
+
+    if (
+      p.roleId === 'bandit' &&
+      p.nightActionMode === 'bandit_kill' &&
+      p.nightSelectedTargets[0]
+    ) {
+      directEvents.push({ userId: p.nightSelectedTargets[0], cause: 'solo_kill' });
+    }
+
+    if (p.roleId === 'illusionist' && p.nightActionMode === 'detonate_illusion') {
+      for (const target of room.players.values()) {
+        if (target.isAlive && target.illusionedByIllusionist) {
+          directEvents.push({ userId: target.userId, cause: 'solo_kill' });
+        }
+      }
+    }
+  }
+
+  // Nổ bom / chết trễ kích hoạt đêm nay
+  for (const p of room.players.values()) {
+    if (!p.isAlive || p.isSpectatorModerator) continue;
+    if (p.bombedExplodesOnNight === room.dayNumber) {
+      directEvents.push({ userId: p.userId, cause: 'solo_kill' });
+    }
+    if (p.pendingDelayedDeathNight === room.dayNumber) {
+      directEvents.push({ userId: p.userId, cause: 'delayed_effect' });
+    }
+  }
+
+  // Kỹ Nữ ngủ nhờ nhà nạn nhân sắp bị Sói cắn
+  if (room.pendingWolfVictimId) {
+    for (const p of room.players.values()) {
+      if (!p.isAlive || p.roleId !== 'prostitute') continue;
+      const isBlocked =
+        blockedIds.has(p.userId) || (room.villagerSkillsDisabled && p.effectiveFaction === 'VILLAGER');
+      if (!isBlocked && p.nightSelectedTargets[0] === room.pendingWolfVictimId) {
+        directEvents.push({ userId: p.userId, cause: 'wolf_bite' });
+      }
+    }
+  }
+
+  // Bẫy Thợ Săn Quái Thú
+  if (room.pendingWolfVictimId && !room.silverPowderTonight) {
+    const trapper = Array.from(room.players.values()).find((p) => {
+      if (!p.isAlive || p.roleId !== 'beast_hunter') return false;
+      const isBlocked =
+        blockedIds.has(p.userId) || (room.villagerSkillsDisabled && p.effectiveFaction === 'VILLAGER');
+      const trapTarget = !isBlocked && p.nightSelectedTargets[0] ? p.nightSelectedTargets[0] : p.trapTargetUserId;
+      return trapTarget === room.pendingWolfVictimId;
+    });
+    if (trapper) {
+      const aliveWolves = Array.from(room.players.values()).filter(
+        (w) => w.isAlive && w.effectiveFaction === 'WEREWOLF',
+      );
+      const weakestWolf = aliveWolves[aliveWolves.length - 1];
+      if (weakestWolf) {
+        protectedUserIds.add(room.pendingWolfVictimId);
+        directEvents.push({ userId: weakestWolf.userId, cause: 'trap_kill' });
+      }
+    }
+  }
+
+  // Đòn cắn từ Ma Sói / Sói Cô Độc
+  if (room.pendingWolfVictimId) {
+    directEvents.push({ userId: room.pendingWolfVictimId, cause: 'wolf_bite' });
+  }
+  if (room.wolfDoubleKillTonight && options.extraWolfVictimId) {
+    directEvents.push({ userId: options.extraWolfVictimId, cause: 'wolf_bite' });
+  }
+  if (options.whiteWolfKillTargetId) {
+    directEvents.push({ userId: options.whiteWolfKillTargetId, cause: 'lone_wolf' });
+  }
+
+  // Lọc theo bảo vệ (trừ khi bật biến thể "Bảo vệ / cứu chung 1 người") và miễn nhiễm nội tại
+  const resultIds: string[] = [];
+  const seen = new Set<string>();
+  let kittenInfectConsumed = false;
+
+  for (const evt of directEvents) {
+    const target = room.players.get(evt.userId);
+    if (!target || target.isSpectatorModerator || target.isSpectator || !target.isAlive) continue;
+
+    if (!overlapProtection && evt.cause !== 'lynch' && guardianWolfProtectedIds.has(evt.userId)) {
+      continue;
+    }
+
+    if (evt.cause === 'wolf_bite') {
+      if (room.silverPowderTonight) continue;
+      if (!overlapProtection) {
+        if (jailedUserIds.has(evt.userId)) continue;
+        if (!berserkPierce && protectedUserIds.has(evt.userId)) continue;
+      }
+      if (target.roleId === 'serial_killer') continue;
+      if (target.roleId === 'tough_guy' && !target.pendingDelayedDeathNight) continue;
+      if (target.roleId === 'elder' && target.elderExtraLife && !room.villagerSkillsDisabled) continue;
+      if (kittenInfect && !kittenInfectConsumed) {
+        kittenInfectConsumed = true;
+        continue;
+      }
+      if (
+        target.roleId === 'cursed_wolf' &&
+        target.effectiveFaction === 'VILLAGER' &&
+        room.settings.roleRules.cursed_wolf_mode !== 'choose_night_1'
+      ) {
+        continue;
+      }
+    }
+
+    if (!seen.has(evt.userId)) {
+      seen.add(evt.userId);
+      resultIds.push(evt.userId);
+    }
+  }
+
+  return resultIds;
+}

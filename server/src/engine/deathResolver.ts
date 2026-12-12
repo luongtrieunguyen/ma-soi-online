@@ -17,6 +17,7 @@ export interface DeathContextFlags {
   jailedUserIds?: Set<string>;
   guardianWolfProtectedIds?: Set<string>;
   witchHealedWolfVictim?: boolean;
+  witchHealedUserIds?: Set<string>;
   silverPowderTonight?: boolean;
   berserkPierce?: boolean;
   kittenInfect?: boolean;
@@ -45,6 +46,7 @@ export function resolveDeaths(
   const protectedSet = flags.protectedUserIds ?? new Set<string>();
   const jailedSet = flags.jailedUserIds ?? new Set<string>();
   const guardianWolfSet = flags.guardianWolfProtectedIds ?? new Set<string>();
+  const witchHealedSet = flags.witchHealedUserIds ?? new Set<string>();
   let kittenInfectUsed = false;
 
   while (queue.length > 0) {
@@ -54,6 +56,17 @@ export function resolveDeaths(
 
     // Bảo vệ Sói Hộ Vệ cho đồng đội trước đòn ban đêm
     if (evt.cause !== 'lynch' && guardianWolfSet.has(player.userId)) {
+      continue;
+    }
+
+    // Phù Thủy dùng Bình Cứu cho nạn nhân chết trực tiếp trong đêm
+    if (
+      evt.cause !== 'lynch' &&
+      evt.cause !== 'lover_suicide' &&
+      evt.cause !== 'hunter_shot' &&
+      evt.cause !== 'revenge_link' &&
+      witchHealedSet.has(player.userId)
+    ) {
       continue;
     }
 

@@ -720,20 +720,28 @@ export function buildNightPromptForPlayer(
 
     const canSeeVictim =
       player.witchHealAvailable || Boolean(room.settings.roleRules.witch_see_victim_when_empty);
+    const computedVictims =
+      room.pendingNightVictimIds !== null
+        ? room.pendingNightVictimIds
+        : room.pendingWolfVictimId
+          ? [room.pendingWolfVictimId]
+          : [];
+    const allowSelfHeal = Boolean(room.settings.roleRules.witch_self_heal);
+    const healableVictimIds = player.witchHealAvailable
+      ? computedVictims.filter((id) => id !== player.userId || allowSelfHeal)
+      : [];
 
     return {
       roleId: 'witch',
       title: 'Phù Thủy - Bình Cứu & Bình Độc',
       instruction:
-        'Quyết định dùng Bình Cứu nạn nhân bị Sói cắn hoặc Bình Độc tiêu diệt 1 người chơi.',
+        'Quyết định dùng Bình Cứu cho nạn nhân sắp chết hoặc Bình Độc tiêu diệt 1 người chơi.',
       actionType: 'witch_decision',
       validTargetIds: otherAliveIds,
-      bittenVictimId: canSeeVictim ? room.pendingWolfVictimId : null,
-      canUseHeal:
-        player.witchHealAvailable &&
-        Boolean(room.pendingWolfVictimId) &&
-        (room.pendingWolfVictimId !== player.userId ||
-          Boolean(room.settings.roleRules.witch_self_heal)),
+      bittenVictimId: canSeeVictim ? (computedVictims[0] ?? null) : null,
+      bittenVictimIds: canSeeVictim ? computedVictims : [],
+      healableVictimIds,
+      canUseHeal: healableVictimIds.length > 0,
       canUsePoison: player.witchPoisonAvailable,
       alreadySubmitted: player.nightActionDone,
       selectedTargetIds: player.nightSelectedTargets,

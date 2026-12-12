@@ -36,6 +36,7 @@ interface RoomPageProps {
     actionMode?: string;
     witchAction?: 'heal' | 'poison' | 'both' | 'none';
     healVictim?: boolean;
+    healTargetId?: string | null;
     poisonTargetId?: string | null;
     chosenFaction?: 'VILLAGER' | 'WEREWOLF';
   }) => void;
@@ -153,9 +154,14 @@ export function RoomPage({
             effectiveState.settings.roleRules.witch_both_potions_one_night,
           );
           const nextHeal = nextPoison && !bothAllowed ? false : Boolean(prompt.witchHealSelected);
+          const currentHealTargetId =
+            nextHeal
+              ? (prompt.witchHealTargetId ?? prompt.healableVictimIds?.[0] ?? prompt.bittenVictimId ?? null)
+              : null;
           onNightAction({
             targetUserIds: [],
             healVictim: nextHeal,
+            healTargetId: currentHealTargetId,
             poisonTargetId: nextPoison,
             witchAction:
               nextHeal && nextPoison

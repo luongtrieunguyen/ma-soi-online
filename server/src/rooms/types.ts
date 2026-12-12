@@ -44,6 +44,7 @@ export interface InternalPlayerState {
   nightSelectedTargets: string[];
   nightActionMode: string | null;
   nightWitchHeal: boolean;
+  nightWitchHealTargetId: string | null;
   dayActionUsedToday: boolean;
   roleCharges: Record<string, number>;
 
@@ -93,6 +94,8 @@ export interface InternalRoomState {
   // Runtime match state
   startedAt: string | null;
   pendingWolfVictimId: string | null;
+  /** Danh sách nạn nhân chết trực tiếp trong pha chính (hiển thị cho pha Phù Thủy); null nếu chưa tính */
+  pendingNightVictimIds: string[] | null;
   wolfVotes: Record<string, string>;
   wolfDoubleKillTonight: boolean;
   villagerSkillsDisabled: boolean;

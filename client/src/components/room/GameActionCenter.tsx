@@ -31,6 +31,7 @@ interface GameActionCenterProps {
     actionMode?: string;
     witchAction?: 'heal' | 'poison' | 'both' | 'none';
     healVictim?: boolean;
+    healTargetId?: string | null;
     poisonTargetId?: string | null;
     chosenFaction?: 'VILLAGER' | 'WEREWOLF';
   }) => void;
@@ -360,83 +361,127 @@ export function GameActionCenter({
               </button>
             </div>
           ) : prompt.actionType === 'witch_decision' ? (
-            <div className="space-y-3">
-              <div className="rounded-xl border border-white/10 bg-slate-950/60 p-3 text-xs">
-                <div className="flex items-center gap-2 text-slate-300">
-                  <FlaskConical className="h-4 w-4 text-purple-400" />
-                  <span>
-                    {prompt.bittenVictimId ? (
-                      <>
-                        Nạn nhân bị Sói cắn đêm nay:{' '}
-                        <strong className="text-rose-300">
-                          {getPlayerName(prompt.bittenVictimId)}
-                        </strong>
-                      </>
-                    ) : (
-                      'Không rõ hoặc không có nạn nhân bị cắn.'
-                    )}
-                  </span>
-                </div>
-                {prompt.canUseHeal && (
-                  <label className="mt-2.5 flex cursor-pointer items-center gap-2 font-semibold text-emerald-300">
-                    <input
-                      type="checkbox"
-                      disabled={isLocked}
-                      checked={Boolean(prompt.witchHealSelected)}
-                      onChange={(e) => {
-                        const nextHeal = e.target.checked;
-                        const bothAllowed = Boolean(roomState.settings.roleRules.witch_both_potions_one_night);
-                        const currentPoison = prompt.selectedTargetIds[0] ?? null;
-                        const nextPoison = nextHeal && !bothAllowed ? null : currentPoison;
-                        onNightAction({
-                          targetUserIds: [],
-                          healVictim: nextHeal,
-                          poisonTargetId: nextPoison,
-                          witchAction:
-                            nextHeal && nextPoison
-                              ? 'both'
-                              : nextHeal
-                                ? 'heal'
-                                : nextPoison
-                                  ? 'poison'
-                                  : 'none',
-                        });
-                      }}
-                      className="h-4 w-4 accent-emerald-500"
-                    />
-                    <span>Dùng Bình Cứu cho {getPlayerName(prompt.bittenVictimId)}</span>
-                  </label>
-                )}
-              </div>
+            (() => {
+              const dyingVictimIds =
+                prompt.bittenVictimIds && prompt.bittenVictimIds.length > 0
+                  ? prompt.bittenVictimIds
+                  : prompt.bittenVictimId
+                    ? [prompt.bittenVictimId]
+                    : [];
+              const healableIds =
+                prompt.healableVictimIds && prompt.healableVictimIds.length > 0
+                  ? prompt.healableVictimIds
+                  : prompt.canUseHeal && prompt.bittenVictimId
+                    ? [prompt.bittenVictimId]
+                    : [];
+              const selectedHealTargetId =
+                prompt.witchHealSelected
+                  ? (prompt.witchHealTargetId ?? healableIds[0] ?? null)
+                  : null;
 
-              {prompt.canUsePoison && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-purple-400/25 bg-purple-950/30 px-3 py-2 text-xs text-purple-200">
-                  <span>
-                    ☠️ <strong>Bình Độc:</strong>{' '}
-                    {selectedTargets[0]
-                      ? `Đang chọn ${getPlayerName(selectedTargets[0])} (tự xác nhận khi hết giờ)`
-                      : 'Bấm trực tiếp vào thẻ người chơi để chọn (không bắt buộc)'}
-                  </span>
-                  {selectedTargets[0] && !isLocked && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const heal = Boolean(prompt.witchHealSelected);
-                        onNightAction({
-                          targetUserIds: [],
-                          healVictim: heal,
-                          poisonTargetId: null,
-                          witchAction: heal ? 'heal' : 'none',
-                        });
-                      }}
-                      className="rounded-lg border border-white/15 bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-white/20"
-                    >
-                      Bỏ chọn độc
-                    </button>
+              const toggleHealForTarget = (targetId: string) => {
+                const nextHealTarget = selectedHealTargetId === targetId ? null : targetId;
+                const nextHeal = Boolean(nextHealTarget);
+                const bothAllowed = Boolean(roomState.settings.roleRules.witch_both_potions_one_night);
+                const currentPoison = prompt.selectedTargetIds[0] ?? null;
+                const nextPoison = nextHeal && !bothAllowed ? null : currentPoison;
+                onNightAction({
+                  targetUserIds: [],
+                  healVictim: nextHeal,
+                  healTargetId: nextHealTarget,
+                  poisonTargetId: nextPoison,
+                  witchAction:
+                    nextHeal && nextPoison
+                      ? 'both'
+                      : nextHeal
+                        ? 'heal'
+                        : nextPoison
+                          ? 'poison'
+                          : 'none',
+                });
+              };
+
+              return (
+                <div className="space-y-3">
+                  <div className="rounded-xl border border-white/10 bg-slate-950/60 p-3 text-xs">
+                    <div className="flex items-start gap-2 text-slate-300">
+                      <FlaskConical className="mt-0.5 h-4 w-4 shrink-0 text-purple-400" />
+                      <span>
+                        {dyingVictimIds.length === 0 ? (
+                          'Không có nạn nhân nào ngã xuống trong pha chính (hoặc đã được bảo vệ an toàn).'
+                        ) : dyingVictimIds.length === 1 ? (
+                          <>
+                            Nạn nhân sắp chết đêm nay:{' '}
+                            <strong className="text-rose-300">
+                              {getPlayerName(dyingVictimIds[0])}
+                            </strong>
+                          </>
+                        ) : (
+                          <>
+                            Các nạn nhân sắp chết đêm nay ({dyingVictimIds.length}):{' '}
+                            <strong className="text-rose-300">
+                              {dyingVictimIds.map((uid) => getPlayerName(uid)).join(', ')}
+                            </strong>
+                          </>
+                        )}
+                      </span>
+                    </div>
+
+                    {prompt.canUseHeal && healableIds.length > 0 && (
+                      <div className="mt-2.5 space-y-1.5">
+                        {healableIds.map((uid) => {
+                          const isChecked = selectedHealTargetId === uid;
+                          return (
+                            <label
+                              key={uid}
+                              className="flex cursor-pointer items-center gap-2 font-semibold text-emerald-300"
+                            >
+                              <input
+                                type="checkbox"
+                                disabled={isLocked}
+                                checked={isChecked}
+                                onChange={() => toggleHealForTarget(uid)}
+                                className="h-4 w-4 accent-emerald-500"
+                              />
+                              <span>Dùng Bình Cứu cho {getPlayerName(uid)}</span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  {prompt.canUsePoison && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-purple-400/25 bg-purple-950/30 px-3 py-2 text-xs text-purple-200">
+                      <span>
+                        ☠️ <strong>Bình Độc:</strong>{' '}
+                        {selectedTargets[0]
+                          ? `Đang chọn ${getPlayerName(selectedTargets[0])} (tự xác nhận khi hết giờ)`
+                          : 'Bấm trực tiếp vào thẻ người chơi để chọn (không bắt buộc)'}
+                      </span>
+                      {selectedTargets[0] && !isLocked && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const heal = Boolean(selectedHealTargetId);
+                            onNightAction({
+                              targetUserIds: [],
+                              healVictim: heal,
+                              healTargetId: selectedHealTargetId,
+                              poisonTargetId: null,
+                              witchAction: heal ? 'heal' : 'none',
+                            });
+                          }}
+                          className="rounded-lg border border-white/15 bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-white/20"
+                        >
+                          Bỏ chọn độc
+                        </button>
+                      )}
+                    </div>
                   )}
                 </div>
-              )}
-            </div>
+              );
+            })()
           ) : (
             <div className="space-y-2.5">
               {prompt.actionModes && prompt.actionModes.length > 0 && (

@@ -12,12 +12,13 @@ import type { InternalRoomState } from '../rooms/types';
 import { voiceController } from '../voice/voiceController';
 import { resolveDeaths, type DeathEventInput } from './deathResolver';
 import { buildNightPromptForPlayer } from './nightPrompts';
-import { resolveNightMainEffects } from './nightResolver';
+import { computePendingNightVictimIds, resolveNightMainEffects } from './nightResolver';
 import { assignRoleToPlayer, dealRolesToPlayers } from './roleDealer';
 import { checkWinCondition, type WinCheckResult } from './winChecker';
 
 interface WitchPendingDecision {
   healVictim: boolean;
+  healTargetId: string | null;
   poisonTargetId: string | null;
 }
 
@@ -111,6 +112,7 @@ export class GameEngine {
     room.villagerSkillsDisabled = false;
     room.wolfDoubleKillTonight = false;
     room.pendingWolfVictimId = null;
+    room.pendingNightVictimIds = null;
     room.wolfVotes = {};
     room.pendingHunterUserId = null;
     room.skipSpeakingAgreedUserIds.clear();
@@ -203,6 +205,7 @@ export class GameEngine {
       actionMode?: string;
       witchAction?: 'heal' | 'poison' | 'both' | 'none';
       healVictim?: boolean;
+      healTargetId?: string | null;
       poisonTargetId?: string | null;
       chosenFaction?: 'VILLAGER' | 'WEREWOLF';
     },
@@ -416,16 +419,24 @@ export class GameEngine {
     // 3. Pha Phù Thủy
     if (room.phase === 'NIGHT_WITCH' && player.roleId === 'witch') {
       const wantHeal = Boolean(
-        payload.healVictim || payload.witchAction === 'heal' || payload.witchAction === 'both',
+        payload.healVictim ||
+          payload.healTargetId ||
+          payload.witchAction === 'heal' ||
+          payload.witchAction === 'both',
       );
+      const healableIds =
+        prompt.healableVictimIds ?? (prompt.bittenVictimId ? [prompt.bittenVictimId] : []);
+      const resolvedHealTargetId = wantHeal
+        ? (payload.healTargetId ?? healableIds[0] ?? null)
+        : null;
       const poisonTargetId =
         payload.poisonTargetId && prompt.validTargetIds.includes(payload.poisonTargetId)
           ? payload.poisonTargetId
           : null;
       const wantPoison = Boolean(poisonTargetId);
 
-      if (wantHeal && !prompt.canUseHeal) {
-        return { ok: false, error: 'Bạn không thể dùng Bình Cứu đêm nay.' };
+      if (wantHeal && (!prompt.canUseHeal || !resolvedHealTargetId || !healableIds.includes(resolvedHealTargetId))) {
+        return { ok: false, error: 'Bạn không thể dùng Bình Cứu cho mục tiêu này đêm nay.' };
       }
       if (wantPoison && !prompt.canUsePoison) {
         return { ok: false, error: 'Bạn đã hết Bình Độc.' };
@@ -435,12 +446,14 @@ export class GameEngine {
       }
 
       scratch.witchDecision = {
-        healVictim: wantHeal,
+        healVictim: Boolean(resolvedHealTargetId),
+        healTargetId: resolvedHealTargetId,
         poisonTargetId,
       };
-      player.nightWitchHeal = wantHeal;
+      player.nightWitchHeal = Boolean(resolvedHealTargetId);
+      player.nightWitchHealTargetId = resolvedHealTargetId;
       player.nightSelectedTargets = poisonTargetId ? [poisonTargetId] : [];
-      player.nightActionDone = wantHeal || wantPoison || payload.witchAction === 'none';
+      player.nightActionDone = Boolean(resolvedHealTargetId) || wantPoison || payload.witchAction === 'none';
 
       this.afterNightActionSubmitted(room, () => this.resolveNightAndEnterMorning(room));
       return { ok: true };
@@ -609,6 +622,7 @@ export class GameEngine {
     scratch.whiteWolfKillTargetId = null;
     scratch.pendingWolfExtraVictimId = null;
     room.pendingWolfVictimId = null;
+    room.pendingNightVictimIds = null;
     room.wolfVotes = {};
     room.berserkActiveTonight = false;
     room.kittenInfectTonight = false;
@@ -629,6 +643,7 @@ export class GameEngine {
       p.nightSelectedTargets = [];
       p.nightActionMode = null;
       p.nightWitchHeal = false;
+      p.nightWitchHealTargetId = null;
       if (p.roleId === 'hunter') {
         p.markedTargetUserId = null;
       }
@@ -702,6 +717,7 @@ export class GameEngine {
       p.nightSelectedTargets = [];
       p.nightActionMode = null;
       p.nightWitchHeal = false;
+      p.nightWitchHealTargetId = null;
     }
 
     room.systemAnnouncements.push(`🌙 Đêm ${room.dayNumber} buông xuống. Cả làng chìm vào giấc ngủ...`);
@@ -714,13 +730,19 @@ export class GameEngine {
   }
 
   private enterNightWitchOrMorning(room: InternalRoomState): void {
+    const scratch = this.getScratch(room.roomId);
     room.pendingWolfVictimId = this.computeWolfVictim(room);
+    room.pendingNightVictimIds = computePendingNightVictimIds(room, {
+      extraWolfVictimId: scratch.pendingWolfExtraVictimId,
+      whiteWolfKillTargetId: scratch.whiteWolfKillTargetId,
+    });
 
     for (const p of room.players.values()) {
       if (p.roleId === 'witch') {
         p.nightActionDone = false;
         p.nightSelectedTargets = [];
         p.nightWitchHeal = false;
+        p.nightWitchHealTargetId = null;
       }
     }
 
@@ -749,13 +771,14 @@ export class GameEngine {
     const witch = Array.from(room.players.values()).find(
       (p) => p.isAlive && p.roleId === 'witch' && !p.isNightBlocked && !room.villagerSkillsDisabled,
     );
-    let witchHealedWolfVictim = false;
+    const witchHealedUserIds = new Set<string>();
     const deathInputs: DeathEventInput[] = [...nightEffects.extraDeaths];
 
     if (witch && scratch.witchDecision) {
-      if (scratch.witchDecision.healVictim && witch.witchHealAvailable && room.pendingWolfVictimId) {
+      const healTarget = scratch.witchDecision.healTargetId ?? room.pendingWolfVictimId;
+      if (scratch.witchDecision.healVictim && witch.witchHealAvailable && healTarget) {
         witch.witchHealAvailable = false;
-        witchHealedWolfVictim = true;
+        witchHealedUserIds.add(healTarget);
       }
       if (scratch.witchDecision.poisonTargetId && witch.witchPoisonAvailable) {
         witch.witchPoisonAvailable = false;
@@ -782,7 +805,7 @@ export class GameEngine {
       protectedUserIds: nightEffects.protectedUserIds,
       jailedUserIds: nightEffects.jailedUserIds,
       guardianWolfProtectedIds: nightEffects.guardianWolfProtectedIds,
-      witchHealedWolfVictim,
+      witchHealedUserIds,
       silverPowderTonight: room.silverPowderTonight,
       berserkPierce: room.berserkActiveTonight,
       kittenInfect: nightEffects.infectedWolfVictim,

@@ -55,6 +55,15 @@ export const ROLE_RULE_FIELDS: RoleRuleField[] = [
     defaultValue: false,
   },
   {
+    key: 'witch_overlap_protection',
+    roleId: 'witch',
+    label: 'Bảo vệ / cứu chung 1 người',
+    description:
+      'Mặc định bỏ chọn: nếu Bảo Vệ (hoặc chức năng tương tự) bảo vệ đúng người khiến họ không chết, pha Phù Thủy sẽ không hiện người này chết nữa. Bật nếu muốn Phù Thủy vẫn thấy và có thể cứu trùng.',
+    type: 'boolean',
+    defaultValue: false,
+  },
+  {
     key: 'cursed_wolf_mode',
     roleId: 'cursed_wolf',
     label: 'Cách chơi Bán Sói / Sói Nguyền',
