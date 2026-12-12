@@ -26,7 +26,11 @@ import { DeathScene } from '../animations/DeathScene';
 import { NightFallScene } from '../animations/NightFallScene';
 import { PhaseBanner } from '../animations/PhaseBanner';
 import { RoleDealScene } from '../animations/RoleDealScene';
-import { SeerOrbEffect, SeerRevealEffect } from '../animations/SeerEffects';
+import {
+  RoleTargetEffect,
+  SeerRevealEffect,
+  type RoleActionEffectKind,
+} from '../animations/RoleActionEffects';
 import { SoundToggle } from '../animations/SoundToggle';
 import { RoleDeckConfigurator } from '../roles/RoleDeckConfigurator';
 
@@ -42,7 +46,7 @@ type PreviewScene =
   | { kind: 'night'; dayNumber: number }
   | { kind: 'morning'; deadCount: number }
   | { kind: 'death'; cause: DeathCause; dayNumber: number }
-  | { kind: 'seerOrb'; targetUserId: string }
+  | { kind: 'roleEffect'; effectKind: RoleActionEffectKind; targetUserId: string }
   | { kind: 'seerReveal'; targetUserId: string; verdict: SeerVerdict }
   | { kind: 'banner'; bannerKind: 'speaking' | 'voting' }
   | null;
@@ -357,12 +361,81 @@ export function AdminStudioTab({
                 <button
                   type="button"
                   onClick={() =>
-                    setActiveScene({ kind: 'seerOrb', targetUserId: 'preview_seer_target' })
+                    setActiveScene({
+                      kind: 'roleEffect',
+                      effectKind: 'seer',
+                      targetUserId: 'preview_seer_target',
+                    })
                   }
                   className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-500"
                 >
                   <Eye className="h-3.5 w-3.5" />
-                  <span>Cầu Pha Lê (SeerOrb)</span>
+                  <span>Cầu Pha Lê (Tiên Tri)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setActiveScene({
+                      kind: 'roleEffect',
+                      effectKind: 'hunter',
+                      targetUserId: 'preview_seer_target',
+                    })
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-500"
+                >
+                  <span>🎯 Tâm ngắm (Thợ Săn)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setActiveScene({
+                      kind: 'roleEffect',
+                      effectKind: 'witch_heal',
+                      targetUserId: 'preview_seer_target',
+                    })
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-500"
+                >
+                  <span>🧪 Bình Cứu Dương (Phù Thủy)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setActiveScene({
+                      kind: 'roleEffect',
+                      effectKind: 'witch_poison',
+                      targetUserId: 'preview_seer_target',
+                    })
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500"
+                >
+                  <span>☠️ Bình Độc Lá (Phù Thủy)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setActiveScene({
+                      kind: 'roleEffect',
+                      effectKind: 'bodyguard',
+                      targetUserId: 'preview_seer_target',
+                    })
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-500"
+                >
+                  <span>🛡️ Khiên (Bảo Vệ)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setActiveScene({
+                      kind: 'roleEffect',
+                      effectKind: 'werewolf',
+                      targetUserId: 'preview_seer_target',
+                    })
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-500"
+                >
+                  <span>🐺 Vết cào (Ma Sói)</span>
                 </button>
                 <button
                   type="button"
@@ -487,9 +560,10 @@ export function AdminStudioTab({
         )}
       </AnimatePresence>
 
-      {activeScene?.kind === 'seerOrb' && (
-        <SeerOrbEffect
-          key="preview-orb"
+      {activeScene?.kind === 'roleEffect' && (
+        <RoleTargetEffect
+          key={`preview-role-${activeScene.effectKind}`}
+          kind={activeScene.effectKind}
           targetUserId={activeScene.targetUserId}
           reduceMotion={reduceMotion}
           onDone={() => setActiveScene(null)}

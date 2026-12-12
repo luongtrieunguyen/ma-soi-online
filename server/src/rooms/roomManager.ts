@@ -82,6 +82,7 @@ export function createInitialPlayerState(params: {
     nightActionDone: false,
     nightSelectedTargets: [],
     nightActionMode: null,
+    nightWitchHeal: false,
     dayActionUsedToday: false,
     roleCharges: {},
     witchHealAvailable: false,
@@ -226,6 +227,7 @@ export class RoomManager {
       dayNumber: 0,
       phaseEndsAt: null,
       isWaitingManualAdvance: false,
+      actionLocked: false,
       phaseTimer: null,
       players: new Map([[hostUser.id, hostPlayer]]),
       chatMessages: [],
@@ -688,6 +690,7 @@ export class RoomManager {
     room.dayNumber = 0;
     room.phaseEndsAt = null;
     room.isWaitingManualAdvance = false;
+    room.actionLocked = false;
     room.startedAt = null;
     room.pendingWolfVictimId = null;
     room.wolfVotes = {};
@@ -738,6 +741,7 @@ export class RoomManager {
       player.nightActionDone = false;
       player.nightSelectedTargets = [];
       player.nightActionMode = null;
+      player.nightWitchHeal = false;
       player.dayActionUsedToday = false;
       player.roleCharges = {};
       player.witchHealAvailable = false;

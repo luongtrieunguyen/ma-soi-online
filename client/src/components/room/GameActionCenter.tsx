@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import {
   Bell,
-  CheckCircle2,
   Eye,
   EyeOff,
   FlaskConical,
@@ -24,6 +23,8 @@ import { getFactionWinLabel, getRoleName, isDayPhaseClient, isNightPhaseClient }
 
 interface GameActionCenterProps {
   roomState: SanitizedRoomState;
+  dayTargetArmed?: boolean;
+  onToggleDayTargetArmed?: () => void;
   onNightAction: (payload: {
     targetUserIds: string[];
     actionMode?: string;
@@ -43,6 +44,8 @@ interface GameActionCenterProps {
 
 export function GameActionCenter({
   roomState,
+  dayTargetArmed = false,
+  onToggleDayTargetArmed,
   onNightAction,
   onDayAction,
   onVote,
@@ -53,22 +56,6 @@ export function GameActionCenter({
   onLeaveRoom,
 }: GameActionCenterProps) {
   const [hideRole, setHideRole] = useState(false);
-  const [selectedTargets, setSelectedTargets] = useState<string[]>([]);
-  const [selectedActionMode, setSelectedActionMode] = useState<string>('');
-  const [daySelectedTarget, setDaySelectedTarget] = useState<string>('');
-  const [witchHeal, setWitchHeal] = useState(false);
-  const [witchPoisonTarget, setWitchPoisonTarget] = useState<string | null>(null);
-  const [prevPhaseKey, setPrevPhaseKey] = useState(`${roomState.phase}-${roomState.dayNumber}`);
-
-  const currentPhaseKey = `${roomState.phase}-${roomState.dayNumber}`;
-  if (currentPhaseKey !== prevPhaseKey) {
-    setPrevPhaseKey(currentPhaseKey);
-    setSelectedTargets([]);
-    setSelectedActionMode('');
-    setDaySelectedTarget('');
-    setWitchHeal(false);
-    setWitchPoisonTarget(null);
-  }
 
   const myPlayer = roomState.players.find((p) => p.userId === roomState.myUserId);
   const isHost = Boolean(myPlayer?.isHost);
@@ -76,8 +63,9 @@ export function GameActionCenter({
   const myRoleDef = roomState.myRoleId ? ROLE_MAP[roomState.myRoleId] : undefined;
   const prompt = roomState.nightPrompt;
   const dayPrompt = roomState.dayPrompt;
+  const isLocked = Boolean(roomState.actionLocked);
 
-  const activeModeObj = prompt?.actionModes?.find((m) => m.id === selectedActionMode)
+  const activeModeObj = prompt?.actionModes?.find((m) => m.id === prompt.selectedActionMode)
     ?? prompt?.actionModes?.[0]
     ?? null;
   const maxTargets = activeModeObj
@@ -85,19 +73,7 @@ export function GameActionCenter({
     : prompt?.actionType === 'select_two'
       ? 2
       : 1;
-  const minTargets = activeModeObj ? activeModeObj.minTargets : 1;
-
-  const toggleTargetSelection = (userId: string, maxSelect: number) => {
-    if (maxSelect <= 0) return;
-    setSelectedTargets((prev) => {
-      if (prev.includes(userId)) {
-        return prev.filter((id) => id !== userId);
-      }
-      if (maxSelect === 1) return [userId];
-      if (prev.length >= maxSelect) return [...prev.slice(1), userId];
-      return [...prev, userId];
-    });
-  };
+  const selectedTargets = prompt?.selectedTargetIds ?? [];
 
   const getPlayerName = (userId: string | null | undefined) =>
     roomState.players.find((p) => p.userId === userId)?.displayName ?? 'Không rõ';
@@ -278,43 +254,33 @@ export function GameActionCenter({
           {dayPrompt.actionKind === 'activate_self' ? (
             <button
               type="button"
+              disabled={isLocked}
               onClick={() => onDayAction()}
-              className="rounded-xl bg-sky-500 px-4 py-2 text-xs font-bold text-white hover:bg-sky-400"
+              className="rounded-xl bg-sky-500 px-4 py-2 text-xs font-bold text-white hover:bg-sky-400 disabled:opacity-50"
             >
               Kích hoạt ngay
             </button>
           ) : (
-            <div className="space-y-2.5">
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                {dayPrompt.validTargetIds.map((uid) => (
-                  <button
-                    key={uid}
-                    type="button"
-                    onClick={() => setDaySelectedTarget(uid)}
-                    className={`rounded-xl border px-3 py-2 text-xs font-semibold transition ${
-                      daySelectedTarget === uid
-                        ? isDay
-                          ? 'border-sky-500 bg-sky-500 text-white'
-                          : 'border-sky-400 bg-sky-500/25 text-white'
-                        : isDay
-                          ? 'border-slate-200 bg-white text-slate-700 hover:border-sky-300'
-                          : 'border-white/10 bg-slate-950/60 text-slate-300 hover:border-white/25'
-                    }`}
-                  >
-                    {getPlayerName(uid)}
-                  </button>
-                ))}
-              </div>
+            <div className="flex flex-wrap items-center gap-2.5">
               <button
                 type="button"
-                disabled={!daySelectedTarget}
-                onClick={() => {
-                  if (daySelectedTarget) onDayAction(daySelectedTarget);
-                }}
-                className="rounded-xl bg-sky-500 px-4 py-2 text-xs font-bold text-white hover:bg-sky-400 disabled:opacity-40"
+                disabled={isLocked}
+                onClick={onToggleDayTargetArmed}
+                className={`rounded-xl px-4 py-2 text-xs font-bold transition disabled:opacity-50 ${
+                  dayTargetArmed
+                    ? 'bg-rose-500 text-white hover:bg-rose-400'
+                    : 'bg-sky-500 text-white hover:bg-sky-400'
+                }`}
               >
-                Xác nhận hành động
+                {dayTargetArmed
+                  ? 'Hủy chế độ chọn trên thẻ'
+                  : 'Chọn mục tiêu trực tiếp trên thẻ'}
               </button>
+              {dayTargetArmed && (
+                <span className={`text-xs font-semibold ${isDay ? 'text-sky-700' : 'text-sky-200'}`}>
+                  👆 Hãy bấm vào thẻ người chơi để thực hiện ngay.
+                </span>
+              )}
             </div>
           )}
         </div>
@@ -323,49 +289,61 @@ export function GameActionCenter({
       {/* Bảng thao tác ban đêm / Thợ Săn trên máy người chơi */}
       {prompt && (
         <div
-          className={`order-first space-y-4 rounded-2xl border p-5 ${
+          className={`order-first space-y-3 rounded-2xl border p-4 sm:p-5 ${
             isDay
               ? 'border-indigo-300 bg-indigo-50/90 shadow-sm'
               : 'border-indigo-400/40 bg-indigo-950/40'
           }`}
         >
-          <div>
-            <h3 className={`text-base font-bold ${isDay ? 'text-slate-900' : 'text-white'}`}>
-              {prompt.title}
-            </h3>
-            <p className={`mt-1 text-xs ${isDay ? 'text-indigo-700' : 'text-indigo-200'}`}>
-              {prompt.instruction}
-            </p>
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h3 className={`text-base font-bold ${isDay ? 'text-slate-900' : 'text-white'}`}>
+                {prompt.title}
+              </h3>
+              <p className={`mt-0.5 text-xs ${isDay ? 'text-indigo-700' : 'text-indigo-200'}`}>
+                {prompt.instruction}
+              </p>
+            </div>
+            {isLocked && (
+              <span className="rounded-full bg-amber-500/20 px-3 py-1 text-[11px] font-bold text-amber-300">
+                ⏳ Đã khóa lựa chọn — đang thực hiện...
+              </span>
+            )}
           </div>
 
-          {prompt.alreadySubmitted ? (
-            <div className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs font-semibold text-emerald-300">
-              <CheckCircle2 className="h-4 w-4" />
-              <span>Bạn đã xác nhận thao tác trong pha này. Hãy chờ người khác hoàn tất.</span>
-            </div>
-          ) : prompt.actionType === 'choose_faction' ? (
+          {prompt.actionType === 'choose_faction' ? (
             <div className="grid grid-cols-2 gap-3">
               <button
                 type="button"
+                disabled={isLocked}
                 onClick={() =>
                   onNightAction({ targetUserIds: [], chosenFaction: 'VILLAGER' })
                 }
-                className="rounded-xl border border-sky-400/40 bg-sky-500/15 p-3 text-xs font-bold text-sky-200 hover:bg-sky-500/25"
+                className={`rounded-xl border p-3 text-xs font-bold transition disabled:opacity-60 ${
+                  prompt.chosenFaction === 'VILLAGER'
+                    ? 'border-sky-400 bg-sky-500/35 text-white ring-2 ring-sky-400/60'
+                    : 'border-sky-400/40 bg-sky-500/15 text-sky-200 hover:bg-sky-500/25'
+                }`}
               >
-                Theo Phe Dân Làng
+                Theo Phe Dân Làng {prompt.chosenFaction === 'VILLAGER' ? '✓' : ''}
               </button>
               <button
                 type="button"
+                disabled={isLocked}
                 onClick={() =>
                   onNightAction({ targetUserIds: [], chosenFaction: 'WEREWOLF' })
                 }
-                className="rounded-xl border border-red-400/40 bg-red-500/15 p-3 text-xs font-bold text-red-200 hover:bg-red-500/25"
+                className={`rounded-xl border p-3 text-xs font-bold transition disabled:opacity-60 ${
+                  prompt.chosenFaction === 'WEREWOLF'
+                    ? 'border-red-400 bg-red-500/35 text-white ring-2 ring-red-400/60'
+                    : 'border-red-400/40 bg-red-500/15 text-red-200 hover:bg-red-500/25'
+                }`}
               >
-                Theo Phe Ma Sói
+                Theo Phe Ma Sói {prompt.chosenFaction === 'WEREWOLF' ? '✓' : ''}
               </button>
             </div>
           ) : prompt.actionType === 'witch_decision' ? (
-            <div className="space-y-4">
+            <div className="space-y-3">
               <div className="rounded-xl border border-white/10 bg-slate-950/60 p-3 text-xs">
                 <div className="flex items-center gap-2 text-slate-300">
                   <FlaskConical className="h-4 w-4 text-purple-400" />
@@ -386,8 +364,27 @@ export function GameActionCenter({
                   <label className="mt-2.5 flex cursor-pointer items-center gap-2 font-semibold text-emerald-300">
                     <input
                       type="checkbox"
-                      checked={witchHeal}
-                      onChange={(e) => setWitchHeal(e.target.checked)}
+                      disabled={isLocked}
+                      checked={Boolean(prompt.witchHealSelected)}
+                      onChange={(e) => {
+                        const nextHeal = e.target.checked;
+                        const bothAllowed = Boolean(roomState.settings.roleRules.witch_both_potions_one_night);
+                        const currentPoison = prompt.selectedTargetIds[0] ?? null;
+                        const nextPoison = nextHeal && !bothAllowed ? null : currentPoison;
+                        onNightAction({
+                          targetUserIds: [],
+                          healVictim: nextHeal,
+                          poisonTargetId: nextPoison,
+                          witchAction:
+                            nextHeal && nextPoison
+                              ? 'both'
+                              : nextHeal
+                                ? 'heal'
+                                : nextPoison
+                                  ? 'poison'
+                                  : 'none',
+                        });
+                      }}
                       className="h-4 w-4 accent-emerald-500"
                     />
                     <span>Dùng Bình Cứu cho {getPlayerName(prompt.bittenVictimId)}</span>
@@ -396,55 +393,35 @@ export function GameActionCenter({
               </div>
 
               {prompt.canUsePoison && (
-                <div>
-                  <div className="mb-2 text-xs font-semibold text-purple-300">
-                    Dùng Bình Độc tiêu diệt 1 người (tùy chọn):
-                  </div>
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                    {prompt.validTargetIds.map((uid) => (
-                      <button
-                        key={uid}
-                        type="button"
-                        onClick={() =>
-                          setWitchPoisonTarget((prev) => (prev === uid ? null : uid))
-                        }
-                        className={`rounded-xl border px-3 py-2 text-xs font-medium transition ${
-                          witchPoisonTarget === uid
-                            ? 'border-purple-400 bg-purple-500/25 text-white'
-                            : 'border-white/10 bg-slate-950/60 text-slate-300 hover:border-white/25'
-                        }`}
-                      >
-                        {getPlayerName(uid)}
-                      </button>
-                    ))}
-                  </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-purple-400/25 bg-purple-950/30 px-3 py-2 text-xs text-purple-200">
+                  <span>
+                    ☠️ <strong>Bình Độc:</strong>{' '}
+                    {selectedTargets[0]
+                      ? `Đang chọn ${getPlayerName(selectedTargets[0])} (tự xác nhận khi hết giờ)`
+                      : 'Bấm trực tiếp vào thẻ người chơi để chọn (không bắt buộc)'}
+                  </span>
+                  {selectedTargets[0] && !isLocked && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const heal = Boolean(prompt.witchHealSelected);
+                        onNightAction({
+                          targetUserIds: [],
+                          healVictim: heal,
+                          poisonTargetId: null,
+                          witchAction: heal ? 'heal' : 'none',
+                        });
+                      }}
+                      className="rounded-lg border border-white/15 bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-white/20"
+                    >
+                      Bỏ chọn độc
+                    </button>
+                  )}
                 </div>
               )}
-
-              <button
-                type="button"
-                onClick={() =>
-                  onNightAction({
-                    targetUserIds: [],
-                    healVictim: witchHeal,
-                    poisonTargetId: witchPoisonTarget,
-                    witchAction:
-                      witchHeal && witchPoisonTarget
-                        ? 'both'
-                        : witchHeal
-                          ? 'heal'
-                          : witchPoisonTarget
-                            ? 'poison'
-                            : 'none',
-                  })
-                }
-                className="rounded-xl bg-purple-500 px-4 py-2 text-xs font-bold text-white hover:bg-purple-400"
-              >
-                Xác nhận quyết định Phù Thủy
-              </button>
             </div>
           ) : (
-            <div className="space-y-3">
+            <div className="space-y-2.5">
               {prompt.actionModes && prompt.actionModes.length > 0 && (
                 <div className="flex flex-wrap gap-2">
                   {prompt.actionModes.map((mode) => {
@@ -453,13 +430,16 @@ export function GameActionCenter({
                       <button
                         key={mode.id}
                         type="button"
-                        onClick={() => {
-                          setSelectedActionMode(mode.id);
-                          setSelectedTargets([]);
-                        }}
-                        className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                        disabled={isLocked}
+                        onClick={() =>
+                          onNightAction({
+                            targetUserIds: [],
+                            actionMode: mode.id,
+                          })
+                        }
+                        className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition disabled:opacity-60 ${
                           isActive
-                            ? 'border-amber-400 bg-amber-500/20 text-amber-200'
+                            ? 'border-amber-400 bg-amber-500/25 text-amber-200'
                             : 'border-white/10 bg-slate-950/60 text-slate-300 hover:border-white/25'
                         }`}
                       >
@@ -470,61 +450,58 @@ export function GameActionCenter({
                 </div>
               )}
 
-              {maxTargets > 0 && (
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                  {prompt.validTargetIds.map((uid) => {
-                    const isSelected = selectedTargets.includes(uid);
-                    return (
-                      <button
-                        key={uid}
-                        type="button"
-                        onClick={() => toggleTargetSelection(uid, maxTargets)}
-                        className={`rounded-xl border px-3 py-2.5 text-xs font-semibold transition ${
-                          isSelected
-                            ? isDay
-                              ? 'border-indigo-500 bg-indigo-500 text-white'
-                              : 'border-indigo-400 bg-indigo-500/30 text-white'
-                            : isDay
-                              ? 'border-slate-200 bg-white text-slate-700 hover:border-indigo-300'
-                              : 'border-white/10 bg-slate-950/60 text-slate-300 hover:border-white/25'
-                        }`}
-                      >
-                        {getPlayerName(uid)}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-slate-950/50 px-3 py-2 text-xs">
+                <span className={isDay ? 'text-slate-700' : 'text-slate-200'}>
+                  {maxTargets === 0 ? (
+                    <>
+                      Đã chọn chế độ: <strong>{activeModeObj?.label ?? 'Thực hiện'}</strong> (tự động xác nhận khi hết giờ)
+                    </>
+                  ) : selectedTargets.length > 0 ? (
+                    <>
+                      🎯 Đang chọn:{' '}
+                      <strong className="text-amber-300">
+                        {selectedTargets.map((uid) => getPlayerName(uid)).join(', ')}
+                      </strong>{' '}
+                      <span className="text-slate-400">(bấm thẻ khác để đổi, tự xác nhận khi hết giờ)</span>
+                    </>
+                  ) : (
+                    <span>
+                      👆 Bấm trực tiếp vào thẻ người chơi để chọn ({prompt.actionType === 'select_two' ? 'chọn 2 người' : `tối đa ${maxTargets} người`}).
+                    </span>
+                  )}
+                </span>
 
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  disabled={selectedTargets.length < minTargets}
-                  onClick={() =>
-                    onNightAction({
-                      targetUserIds: selectedTargets,
-                      ...(activeModeObj ? { actionMode: activeModeObj.id } : {}),
-                    })
-                  }
-                  className="rounded-xl bg-indigo-500 px-4 py-2 text-xs font-bold text-white hover:bg-indigo-400 disabled:opacity-40"
-                >
-                  {maxTargets === 0
-                    ? `Xác nhận (${activeModeObj?.label ?? 'Thực hiện'})`
-                    : `Xác nhận chọn (${selectedTargets.length})`}
-                </button>
-                {(prompt.roleId === 'robber' || prompt.roleId === 'hunter') && (
-                  <button
-                    type="button"
-                    onClick={() => onNightAction({ targetUserIds: [] })}
-                    className={`rounded-xl border px-4 py-2 text-xs font-medium ${
-                      isDay
-                        ? 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
-                        : 'border-white/15 bg-white/5 text-slate-300 hover:bg-white/10'
-                    }`}
-                  >
-                    Bỏ qua
-                  </button>
-                )}
+                <div className="flex items-center gap-2">
+                  {selectedTargets.length > 0 && !isLocked && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onNightAction({
+                          targetUserIds: [],
+                          ...(activeModeObj ? { actionMode: activeModeObj.id } : {}),
+                        })
+                      }
+                      className="rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-[11px] font-medium text-slate-300 hover:bg-white/15"
+                    >
+                      Bỏ chọn
+                    </button>
+                  )}
+                  {(prompt.roleId === 'robber' || prompt.roleId === 'hunter') && !isLocked && (
+                    <button
+                      type="button"
+                      onClick={() => onNightAction({ targetUserIds: [], actionMode: 'skip' })}
+                      className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold ${
+                        prompt.selectedActionMode === 'skip'
+                          ? 'border-emerald-400 bg-emerald-500/25 text-emerald-200'
+                          : isDay
+                            ? 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
+                            : 'border-white/15 bg-white/5 text-slate-300 hover:bg-white/10'
+                      }`}
+                    >
+                      {prompt.selectedActionMode === 'skip' ? 'Đã chọn bỏ qua ✓' : 'Bỏ qua đêm nay'}
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
           )}
@@ -582,67 +559,48 @@ export function GameActionCenter({
       {/* Bảng Bỏ phiếu ban ngày */}
       {roomState.phase === 'DAY_VOTING' && roomState.myIsAlive && !roomState.myIsModerator && (
         <div
-          className={`order-first space-y-3 rounded-2xl border p-5 ${
+          className={`order-first flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3.5 ${
             isDay
               ? 'border-amber-300 bg-amber-50/90 shadow-sm'
               : 'border-amber-400/35 bg-amber-950/20'
           }`}
         >
-          <div
-            className={`flex items-center gap-2 text-sm font-bold ${
-              isDay ? 'text-amber-700' : 'text-amber-300'
-            }`}
-          >
-            <Vote className="h-4 w-4" />
-            <span>Bỏ phiếu treo cổ người tình nghi</span>
+          <div className="space-y-0.5">
+            <div
+              className={`flex items-center gap-2 text-sm font-bold ${
+                isDay ? 'text-amber-700' : 'text-amber-300'
+              }`}
+            >
+              <Vote className="h-4 w-4" />
+              <span>Bỏ phiếu treo cổ người tình nghi</span>
+            </div>
+            <p className={`text-xs ${isDay ? 'text-slate-600' : 'text-slate-300'}`}>
+              {myPlayer?.votedForUserId ? (
+                <>
+                  Đang bỏ phiếu cho{' '}
+                  <strong className={isDay ? 'text-amber-800' : 'text-amber-200'}>
+                    {getPlayerName(myPlayer.votedForUserId)}
+                  </strong>{' '}
+                  (bấm trực tiếp vào thẻ khác để đổi).
+                </>
+              ) : (
+                '👆 Bấm trực tiếp vào thẻ người chơi để bỏ phiếu (tự chốt khi hết giờ).'
+              )}
+            </p>
           </div>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {roomState.players
-              .filter((p) => p.isAlive && !p.isSpectatorModerator)
-              .map((p) => {
-                const isVoted = myPlayer?.votedForUserId === p.userId;
-                return (
-                  <button
-                    key={p.userId}
-                    type="button"
-                    onClick={() => onVote(isVoted ? null : p.userId)}
-                    className={`flex items-center justify-between rounded-xl border px-3 py-2 text-xs font-semibold transition ${
-                      isVoted
-                        ? isDay
-                          ? 'border-amber-500 bg-amber-200 text-slate-950'
-                          : 'border-amber-400 bg-amber-500/25 text-white'
-                        : isDay
-                          ? 'border-slate-200 bg-white text-slate-800 hover:border-amber-400'
-                          : 'border-white/10 bg-slate-950/60 text-slate-200 hover:border-amber-400/40'
-                    }`}
-                  >
-                    <span className="truncate">{p.displayName}</span>
-                    {p.voteCount > 0 && (
-                      <span
-                        className={`ml-1.5 rounded-full px-1.5 py-0.5 text-[10px] ${
-                          isDay
-                            ? 'bg-amber-300 text-amber-950'
-                            : 'bg-amber-500/25 text-amber-200'
-                        }`}
-                      >
-                        {p.voteCount}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-          </div>
-          <button
-            type="button"
-            onClick={() => onVote(null)}
-            className={`rounded-xl border px-3 py-1.5 text-xs ${
-              isDay
-                ? 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
-                : 'border-white/15 bg-white/5 text-slate-300 hover:bg-white/10'
-            }`}
-          >
-            Bỏ phiếu trắng
-          </button>
+          {myPlayer?.votedForUserId && !isLocked && (
+            <button
+              type="button"
+              onClick={() => onVote(null)}
+              className={`rounded-xl border px-3 py-1.5 text-xs font-semibold ${
+                isDay
+                  ? 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
+                  : 'border-white/15 bg-white/5 text-slate-300 hover:bg-white/10'
+              }`}
+            >
+              Bỏ phiếu trắng
+            </button>
+          )}
         </div>
       )}
 

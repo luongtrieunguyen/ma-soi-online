@@ -3,13 +3,31 @@ import { CircleHelp, Crown, Heart, Mic, MicOff, Skull, ThumbsDown, ThumbsUp, Use
 import type { RoomPlayerView, SanitizedRoomState, SeerVerdict } from '@shared/index';
 import { getAvatarGradient, getRoleName, isDayPhaseClient } from '../../utils/roleHelpers';
 
+export type CardSelectionTone = 'indigo' | 'red' | 'amber' | 'purple' | 'sky';
+
 interface PlayerGridProps {
   roomState: SanitizedRoomState;
   onForceMute: (targetUserId: string) => void;
   onKickPlayer: (targetUserId: string) => void;
+  selectableTargetIds?: string[];
+  selectedTargetIds?: string[];
+  selectionDisabled?: boolean;
+  selectionBadge?: string;
+  selectionTone?: CardSelectionTone;
+  onSelectTarget?: (targetUserId: string) => void;
 }
 
-export function PlayerGrid({ roomState, onForceMute, onKickPlayer }: PlayerGridProps) {
+export function PlayerGrid({
+  roomState,
+  onForceMute,
+  onKickPlayer,
+  selectableTargetIds = [],
+  selectedTargetIds = [],
+  selectionDisabled = false,
+  selectionBadge = '✓ Đã chọn',
+  selectionTone = 'indigo',
+  onSelectTarget,
+}: PlayerGridProps) {
   const [nowMs, setNowMs] = useState(() => Date.now());
   const hasAnyMicOn = roomState.players.some((p) => p.isMicOn && p.micEndsAt);
 
@@ -30,8 +48,48 @@ export function PlayerGrid({ roomState, onForceMute, onKickPlayer }: PlayerGridP
     if (item.verdict) seerVerdicts.set(item.targetUserId, item.verdict);
   }
 
+  const selectableSet = new Set(selectableTargetIds);
+  const selectedSet = new Set(selectedTargetIds);
+
+  const selectedCardClass: Record<CardSelectionTone, string> = {
+    indigo: isDay
+      ? 'border-indigo-500 bg-indigo-50 ring-2 ring-indigo-500/60 shadow-md shadow-indigo-500/15'
+      : 'border-indigo-400 bg-indigo-500/20 ring-2 ring-indigo-400/70 shadow-lg shadow-indigo-500/20',
+    red: isDay
+      ? 'border-rose-500 bg-rose-50 ring-2 ring-rose-500/60 shadow-md shadow-rose-500/15'
+      : 'border-red-400 bg-red-500/20 ring-2 ring-red-400/75 shadow-lg shadow-red-500/20',
+    amber: isDay
+      ? 'border-amber-500 bg-amber-50 ring-2 ring-amber-500/65 shadow-md shadow-amber-500/15'
+      : 'border-amber-400 bg-amber-500/20 ring-2 ring-amber-400/70 shadow-lg shadow-amber-500/20',
+    purple: isDay
+      ? 'border-purple-500 bg-purple-50 ring-2 ring-purple-500/60 shadow-md shadow-purple-500/15'
+      : 'border-purple-400 bg-purple-500/20 ring-2 ring-purple-400/70 shadow-lg shadow-purple-500/20',
+    sky: isDay
+      ? 'border-sky-500 bg-sky-50 ring-2 ring-sky-500/60 shadow-md shadow-sky-500/15'
+      : 'border-sky-400 bg-sky-500/20 ring-2 ring-sky-400/70 shadow-lg shadow-sky-500/20',
+  };
+
+  const hoverCardClass: Record<CardSelectionTone, string> = {
+    indigo: 'cursor-pointer hover:border-indigo-400 hover:ring-1 hover:ring-indigo-400/50',
+    red: 'cursor-pointer hover:border-red-400 hover:ring-1 hover:ring-red-400/50',
+    amber: 'cursor-pointer hover:border-amber-400 hover:ring-1 hover:ring-amber-400/50',
+    purple: 'cursor-pointer hover:border-purple-400 hover:ring-1 hover:ring-purple-400/50',
+    sky: 'cursor-pointer hover:border-sky-400 hover:ring-1 hover:ring-sky-400/50',
+  };
+
+  const badgeToneClass: Record<CardSelectionTone, string> = {
+    indigo: 'bg-indigo-600 text-white',
+    red: 'bg-red-600 text-white',
+    amber: 'bg-amber-500 text-slate-950',
+    purple: 'bg-purple-600 text-white',
+    sky: 'bg-sky-600 text-white',
+  };
+
   const renderCard = (player: RoomPlayerView) => {
     const isMe = player.userId === roomState.myUserId;
+    const isSelectable = Boolean(onSelectTarget) && selectableSet.has(player.userId);
+    const isSelected = selectedSet.has(player.userId);
+    const canClickCard = isSelectable && !selectionDisabled;
     const micSecLeft =
       player.isMicOn && player.micEndsAt
         ? Math.max(0, Math.ceil((player.micEndsAt - nowMs) / 1000))
@@ -41,24 +99,46 @@ export function PlayerGrid({ roomState, onForceMute, onKickPlayer }: PlayerGridP
       <div
         key={player.userId}
         data-player-card={player.userId}
+        role={canClickCard ? 'button' : undefined}
+        tabIndex={canClickCard ? 0 : undefined}
+        onClick={canClickCard ? () => onSelectTarget?.(player.userId) : undefined}
+        onKeyDown={
+          canClickCard
+            ? (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  onSelectTarget?.(player.userId);
+                }
+              }
+            : undefined
+        }
         className={`relative flex flex-col justify-between rounded-2xl border p-3.5 transition ${
-          !player.isAlive && !player.isSpectatorModerator
-            ? isDay
-              ? 'border-slate-200 bg-slate-100/80 opacity-65'
-              : 'border-white/5 bg-slate-950/60 opacity-60'
-            : player.isMicOn
+          isSelected
+            ? `${selectedCardClass[selectionTone]} ${canClickCard ? 'cursor-pointer' : ''}`
+            : !player.isAlive && !player.isSpectatorModerator
               ? isDay
-                ? 'border-emerald-400 bg-emerald-50 shadow-md shadow-emerald-500/10'
-                : 'border-emerald-400/70 bg-emerald-500/10 shadow-lg shadow-emerald-500/10'
-              : isMe
+                ? `border-slate-200 bg-slate-100/80 ${canClickCard ? 'opacity-90' : 'opacity-65'}`
+                : `border-white/5 bg-slate-950/60 ${canClickCard ? 'opacity-90' : 'opacity-60'}`
+              : player.isMicOn
                 ? isDay
-                  ? 'border-indigo-400 bg-indigo-50/70 shadow-sm'
-                  : 'border-indigo-400/50 bg-indigo-500/10'
-                : isDay
-                  ? 'border-slate-200 bg-white shadow-sm'
-                  : 'border-white/10 bg-slate-900/75'
-        }`}
+                  ? 'border-emerald-400 bg-emerald-50 shadow-md shadow-emerald-500/10'
+                  : 'border-emerald-400/70 bg-emerald-500/10 shadow-lg shadow-emerald-500/10'
+                : isMe
+                  ? isDay
+                    ? 'border-indigo-400 bg-indigo-50/70 shadow-sm'
+                    : 'border-indigo-400/50 bg-indigo-500/10'
+                  : isDay
+                    ? 'border-slate-200 bg-white shadow-sm'
+                    : 'border-white/10 bg-slate-900/75'
+        } ${canClickCard && !isSelected ? hoverCardClass[selectionTone] : ''}`}
       >
+        {isSelected && (
+          <span
+            className={`absolute -top-2.5 right-3 rounded-full px-2.5 py-0.5 text-[10px] font-bold shadow ${badgeToneClass[selectionTone]}`}
+          >
+            {selectionBadge}
+          </span>
+        )}
         <div className="flex items-start justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2.5">
             <div className="relative">
@@ -179,7 +259,10 @@ export function PlayerGrid({ roomState, onForceMute, onKickPlayer }: PlayerGridP
             {amIHost && (roomState.phase === 'LOBBY' || roomState.phase === 'GAME_OVER') && !isMe && (
               <button
                 type="button"
-                onClick={() => onKickPlayer(player.userId)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onKickPlayer(player.userId);
+                }}
                 className={`inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[10px] font-semibold ${
                   isDay
                     ? 'bg-rose-100 text-rose-700 hover:bg-rose-200'
@@ -194,7 +277,10 @@ export function PlayerGrid({ roomState, onForceMute, onKickPlayer }: PlayerGridP
             {amIHost && player.isMicOn && !isMe && (
               <button
                 type="button"
-                onClick={() => onForceMute(player.userId)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onForceMute(player.userId);
+                }}
                 className={`rounded-lg p-1 ${
                   isDay
                     ? 'bg-rose-100 text-rose-700 hover:bg-rose-200'

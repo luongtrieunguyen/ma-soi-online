@@ -8,12 +8,14 @@ import type {
 } from '@shared/index';
 import { RoleDetailModal } from '../components/roles/RoleDetailModal';
 import { SandboxControlPanel } from '../components/admin/SandboxControlPanel';
-import { PhaseTransitionOverlay } from '../components/animations/PhaseTransitionOverlay';
+import {
+  PhaseTransitionOverlay,
+} from '../components/animations/PhaseTransitionOverlay';
 import { SoundToggle } from '../components/animations/SoundToggle';
 import { CommunicationPanel } from '../components/room/CommunicationPanel';
 import { EditRoomModal } from '../components/room/EditRoomModal';
 import { GameActionCenter } from '../components/room/GameActionCenter';
-import { PlayerGrid } from '../components/room/PlayerGrid';
+import { PlayerGrid, type CardSelectionTone } from '../components/room/PlayerGrid';
 import { RoomHeader } from '../components/room/RoomHeader';
 import { useWebRTCVoice, type TypedAppSocket } from '../hooks/useWebRTCVoice';
 import { isDayPhaseClient } from '../utils/roleHelpers';
@@ -75,6 +77,10 @@ export function RoomPage({
     open: boolean;
     tab: 'timers' | 'roles';
   }>({ open: false, tab: 'timers' });
+  const [dayTargetState, setDayTargetState] = useState<{ key: string; active: boolean }>({
+    key: '',
+    active: false,
+  });
 
   const voice = useWebRTCVoice({
     socket,
@@ -90,10 +96,21 @@ export function RoomPage({
       ? roomState.sandboxPerspectiveState
       : roomState;
 
-  // Khi người chơi cần thao tác (hành động đêm / bỏ phiếu), đưa bảng thao tác lên trên
-  // danh sách người chơi và cuộn tới đó — không phải lướt lên lướt xuống tìm nút.
+  const currentDayKey = `${effectiveState.phase}-${effectiveState.dayNumber}-${effectiveState.myUserId}-${effectiveState.dayPrompt?.roleId ?? ''}`;
+  const isDayTargetArmed =
+    dayTargetState.key === currentDayKey &&
+    dayTargetState.active &&
+    Boolean(effectiveState.dayPrompt) &&
+    effectiveState.dayPrompt?.actionKind === 'select_target' &&
+    !effectiveState.dayPrompt?.alreadyUsedToday;
+  const setDayTargetArmed = (active: boolean) =>
+    setDayTargetState({ key: currentDayKey, active });
+
+  // Khi người chơi cần thao tác (hành động đêm / bỏ phiếu), đưa bảng nhắc pha lên trên
+  // danh sách người chơi để người chơi bấm trực tiếp vào thẻ bên dưới.
   const needsAction =
-    (Boolean(effectiveState.nightPrompt) && !effectiveState.nightPrompt?.alreadySubmitted) ||
+    Boolean(effectiveState.nightPrompt) ||
+    isDayTargetArmed ||
     (effectiveState.phase === 'DAY_VOTING' &&
       effectiveState.myIsAlive &&
       !effectiveState.myIsModerator &&
@@ -104,8 +121,131 @@ export function RoomPage({
     mainColumnRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, [needsAction, effectiveState.phase, effectiveState.myUserId]);
 
+  let selectableTargetIds: string[] = [];
+  let selectedTargetIds: string[] = [];
+  let selectionBadge = '✓ Đã chọn';
+  let selectionTone: CardSelectionTone = 'indigo';
+  let onSelectTarget: ((targetUserId: string) => void) | undefined;
+
+  if (isDayTargetArmed && effectiveState.dayPrompt) {
+    const dp = effectiveState.dayPrompt;
+    selectableTargetIds = dp.validTargetIds;
+    selectionBadge = dp.roleId === 'gunner' ? '🎯 Bắn' : '🌸 Bảo vệ';
+    selectionTone = 'sky';
+    onSelectTarget = (targetId) => {
+      onDayAction(targetId);
+      setDayTargetArmed(false);
+    };
+  } else if (
+    effectiveState.nightPrompt &&
+    effectiveState.nightPrompt.actionType !== 'choose_faction'
+  ) {
+    const prompt = effectiveState.nightPrompt;
+    if (prompt.actionType === 'witch_decision') {
+      if (prompt.canUsePoison) {
+        selectableTargetIds = prompt.validTargetIds;
+        selectedTargetIds = prompt.selectedTargetIds;
+        selectionBadge = '☠️ Bình độc';
+        selectionTone = 'purple';
+        onSelectTarget = (targetId) => {
+          const nextPoison = prompt.selectedTargetIds[0] === targetId ? null : targetId;
+          const bothAllowed = Boolean(
+            effectiveState.settings.roleRules.witch_both_potions_one_night,
+          );
+          const nextHeal = nextPoison && !bothAllowed ? false : Boolean(prompt.witchHealSelected);
+          onNightAction({
+            targetUserIds: [],
+            healVictim: nextHeal,
+            poisonTargetId: nextPoison,
+            witchAction:
+              nextHeal && nextPoison
+                ? 'both'
+                : nextHeal
+                  ? 'heal'
+                  : nextPoison
+                    ? 'poison'
+                    : 'none',
+          });
+        };
+      }
+    } else {
+      const activeMode =
+        prompt.actionModes?.find((m) => m.id === prompt.selectedActionMode) ??
+        prompt.actionModes?.[0] ??
+        null;
+      const maxTargets = activeMode
+        ? activeMode.maxTargets
+        : prompt.actionType === 'select_two'
+          ? 2
+          : 1;
+
+      if (maxTargets > 0) {
+        selectableTargetIds = prompt.validTargetIds;
+        selectedTargetIds = prompt.selectedTargetIds;
+        const isWolfBite =
+          (effectiveState.myFaction === 'WEREWOLF' || prompt.roleId === 'lone_wolf') &&
+          activeMode?.id !== 'wolf_seer_inspect' &&
+          activeMode?.id !== 'guardian_wolf_protect';
+        selectionTone = isWolfBite ? 'red' : 'indigo';
+        selectionBadge = isWolfBite
+          ? '🐺 Cắn'
+          : prompt.roleId === 'seer' || activeMode?.id === 'wolf_seer_inspect'
+            ? '🔮 Soi'
+            : prompt.roleId === 'bodyguard' || activeMode?.id === 'guardian_wolf_protect'
+              ? '🛡️ Bảo vệ'
+              : prompt.roleId === 'hunter'
+                ? '🎯 Ngắm'
+                : '✓ Đã chọn';
+
+        onSelectTarget = (targetId) => {
+          const prev = prompt.selectedTargetIds;
+          let next: string[];
+          if (prev.includes(targetId)) {
+            next = prev.filter((id) => id !== targetId);
+          } else if (maxTargets === 1) {
+            next = [targetId];
+          } else if (prev.length >= maxTargets) {
+            next = [...prev.slice(1), targetId];
+          } else {
+            next = [...prev, targetId];
+          }
+          onNightAction({
+            targetUserIds: next,
+            ...(activeMode ? { actionMode: activeMode.id } : {}),
+          });
+        };
+      }
+    }
+  } else if (
+    effectiveState.phase === 'DAY_VOTING' &&
+    effectiveState.myIsAlive &&
+    !effectiveState.myIsModerator &&
+    !effectiveState.myIsSpectator
+  ) {
+    const myPlayer = effectiveState.players.find((p) => p.userId === effectiveState.myUserId);
+    selectableTargetIds = effectiveState.players
+      .filter((p) => p.isAlive && !p.isSpectatorModerator)
+      .map((p) => p.userId);
+    selectedTargetIds = myPlayer?.votedForUserId ? [myPlayer.votedForUserId] : [];
+    selectionBadge = '🗳️ Đã vote';
+    selectionTone = 'amber';
+    onSelectTarget = (targetId) => {
+      onVote(myPlayer?.votedForUserId === targetId ? null : targetId);
+    };
+  }
+
   const playerGrid = (
-    <PlayerGrid roomState={roomState} onForceMute={onForceMute} onKickPlayer={onKickPlayer} />
+    <PlayerGrid
+      roomState={effectiveState}
+      onForceMute={onForceMute}
+      onKickPlayer={onKickPlayer}
+      selectableTargetIds={selectableTargetIds}
+      selectedTargetIds={selectedTargetIds}
+      selectionDisabled={Boolean(effectiveState.actionLocked)}
+      selectionBadge={selectionBadge}
+      selectionTone={selectionTone}
+      onSelectTarget={onSelectTarget}
+    />
   );
 
   return (
@@ -158,6 +298,8 @@ export function RoomPage({
             {!needsAction && playerGrid}
             <GameActionCenter
               roomState={effectiveState}
+              dayTargetArmed={isDayTargetArmed}
+              onToggleDayTargetArmed={() => setDayTargetArmed(!isDayTargetArmed)}
               onNightAction={onNightAction}
               onDayAction={onDayAction}
               onVote={onVote}

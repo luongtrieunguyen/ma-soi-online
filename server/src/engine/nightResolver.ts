@@ -202,10 +202,16 @@ export function resolveNightMainEffects(room: InternalRoomState): NightMainEffec
         p.privateNotices.push(`🎅 Đêm ${room.dayNumber}: ${target.displayName} nhận than đen!`);
       }
     } else if (
-      (p.roleId === 'loudmouth' || p.roleId === 'avenger' || p.roleId === 'oracle' || (p.roleId === 'young_wolf' && p.nightActionMode === 'mark_revenge')) &&
+      (p.roleId === 'hunter' ||
+        p.roleId === 'loudmouth' ||
+        p.roleId === 'avenger' ||
+        p.roleId === 'oracle' ||
+        (p.roleId === 'young_wolf' && p.nightActionMode === 'mark_revenge')) &&
       targetId
     ) {
       p.markedTargetUserId = targetId;
+    } else if (p.roleId === 'hunter' && !targetId) {
+      p.markedTargetUserId = null;
     } else if (p.roleId === 'priest' && p.nightActionMode === 'holy_water' && target && consumeCharge(p, 'holy_water')) {
       if (target.effectiveFaction === 'WEREWOLF' || target.roleId === 'lone_wolf') {
         extraDeaths.push({ userId: target.userId, cause: 'priest_water' });

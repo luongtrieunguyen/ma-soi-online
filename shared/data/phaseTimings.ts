@@ -13,6 +13,8 @@ export const PHASE_ANIMATION_MS = {
   morningReveal: 7000,
   /** Banner "Bắt đầu thảo luận" / "Bắt đầu bỏ phiếu" */
   dayAnnounce: 2500,
+  /** Khóa lựa chọn cuối pha chọn để hiện hiệu ứng hành động trước khi chuyển pha */
+  actionResolve: 3000,
 } as const;
 
 /** Thời gian xem bài gốc của pha ROLE_REVEAL (trước khi cộng hiệu ứng) */

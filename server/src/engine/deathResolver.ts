@@ -205,12 +205,15 @@ export function resolveDeaths(
       }
     }
 
-    // Thợ Săn bắn kéo theo
-    if (player.roleId === 'hunter') {
+    // Thợ Săn chết -> bắn kéo theo mục tiêu đã ngắm từ ban đêm
+    if (player.roleId === 'hunter' && player.markedTargetUserId) {
       const poisonAllowed = Boolean(room.settings.roleRules.hunter_poison_trigger);
       const canTrigger = evt.cause !== 'witch_poison' || poisonAllowed;
       if (canTrigger && !room.villagerSkillsDisabled) {
-        pendingHunterUserIds.push(player.userId);
+        const marked = room.players.get(player.markedTargetUserId);
+        if (marked && marked.isAlive) {
+          queue.push({ userId: marked.userId, cause: 'hunter_shot' });
+        }
       }
     }
 

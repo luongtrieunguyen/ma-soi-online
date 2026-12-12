@@ -43,6 +43,7 @@ export interface InternalPlayerState {
   nightActionDone: boolean;
   nightSelectedTargets: string[];
   nightActionMode: string | null;
+  nightWitchHeal: boolean;
   dayActionUsedToday: boolean;
   roleCharges: Record<string, number>;
 
@@ -82,6 +83,7 @@ export interface InternalRoomState {
   dayNumber: number;
   phaseEndsAt: number | null;
   isWaitingManualAdvance: boolean;
+  actionLocked: boolean;
   phaseTimer: NodeJS.Timeout | null;
 
   players: Map<string, InternalPlayerState>;

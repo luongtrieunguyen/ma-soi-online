@@ -416,6 +416,17 @@ export function buildNightPromptForPlayer(
           alreadySubmitted: player.nightActionDone,
           selectedTargetIds: player.nightSelectedTargets,
         };
+      case 'hunter':
+        return {
+          roleId: 'hunter',
+          title: 'Thợ Săn - Ngắm Bắn Mục Tiêu',
+          instruction:
+            'Chọn 1 người chơi để ngắm bắn; nếu bạn ngã xuống đêm nay hoặc bị treo cổ ngày mai, người đó sẽ chết theo.',
+          actionType: 'select_one',
+          validTargetIds: otherAliveIds,
+          alreadySubmitted: player.nightActionDone,
+          selectedTargetIds: player.nightSelectedTargets,
+        };
       case 'priest': {
         const left = player.roleCharges.holy_water ?? 0;
         if (left <= 0) return null;

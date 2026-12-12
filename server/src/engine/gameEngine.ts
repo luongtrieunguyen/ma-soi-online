@@ -28,6 +28,7 @@ interface RoomEngineScratch {
   pendingHunterQueue: string[];
   hunterReturnPhase: 'DAY_SPEAKING' | 'NIGHT_NEXT';
   activeTimeoutCallback: (() => void) | null;
+  pendingResolveCallback: (() => void) | null;
   /** Thời gian cộng thêm cho hiệu ứng "trời tối" ở pha đêm đầu tiên của mỗi đêm */
   pendingNightIntroBonusMs: number;
   /** Việc cần làm sau pha MORNING_REVEAL (Thợ Săn / kiểm tra thắng / thảo luận) */
@@ -47,6 +48,7 @@ export class GameEngine {
         pendingHunterQueue: [],
         hunterReturnPhase: 'DAY_SPEAKING',
         activeTimeoutCallback: null,
+        pendingResolveCallback: null,
         pendingNightIntroBonusMs: 0,
         afterMorningReveal: null,
       };
@@ -76,22 +78,6 @@ export class GameEngine {
       this.finishGame(room, win);
       return;
     }
-
-    if (
-      room.settings.hostMode === 'AUTO_PLAY' &&
-      (room.phase === 'NIGHT_SETUP' ||
-        room.phase === 'NIGHT_MAIN' ||
-        room.phase === 'NIGHT_WITCH') &&
-      this.areAllEligibleNightActorsDone(room)
-    ) {
-      if (room.phaseTimer) {
-        clearTimeout(room.phaseTimer);
-        room.phaseTimer = null;
-      }
-      if (room.phase === 'NIGHT_SETUP') this.enterNightMain(room);
-      else if (room.phase === 'NIGHT_MAIN') this.enterNightWitchOrMorning(room);
-      else this.resolveNightAndEnterMorning(room);
-    }
   }
 
   public startGame(
@@ -119,6 +105,7 @@ export class GameEngine {
 
     room.startedAt = new Date().toISOString();
     room.dayNumber = 0;
+    room.actionLocked = false;
     room.recentDeathUserIds = [];
     room.gameOverSummary = null;
     room.villagerSkillsDisabled = false;
@@ -160,18 +147,31 @@ export class GameEngine {
       return roomManager.resetRoomToLobby(room.roomId, actorUserId);
     }
 
+    const advanceNightWithSandboxLock = (onResolve: () => void) => {
+      if (room.isSandbox && !room.actionLocked && this.hasAnyEligibleNightActor(room)) {
+        this.enterActionLockWindow(room, onResolve);
+        return;
+      }
+      if (room.phaseTimer) {
+        clearTimeout(room.phaseTimer);
+        room.phaseTimer = null;
+      }
+      room.actionLocked = false;
+      onResolve();
+    };
+
     switch (room.phase) {
       case 'ROLE_REVEAL':
         this.startNextNight(room);
         break;
       case 'NIGHT_SETUP':
-        this.enterNightMain(room);
+        advanceNightWithSandboxLock(() => this.enterNightMain(room));
         break;
       case 'NIGHT_MAIN':
-        this.enterNightWitchOrMorning(room);
+        advanceNightWithSandboxLock(() => this.enterNightWitchOrMorning(room));
         break;
       case 'NIGHT_WITCH':
-        this.resolveNightAndEnterMorning(room);
+        advanceNightWithSandboxLock(() => this.resolveNightAndEnterMorning(room));
         break;
       case 'MORNING_REVEAL':
         this.leaveMorningReveal(room);
@@ -224,6 +224,9 @@ export class GameEngine {
     if (!player.isAlive) {
       return { ok: false, error: 'Bạn đã chết nên không thể thao tác.' };
     }
+    if (room.actionLocked) {
+      return { ok: false, error: 'Đã hết giờ chọn, đang thực hiện hành động...' };
+    }
 
     const prompt = buildNightPromptForPlayer(room, player);
     if (!prompt) {
@@ -236,11 +239,11 @@ export class GameEngine {
     if (room.phase === 'NIGHT_SETUP') {
       if (player.roleId === 'cupid') {
         const unique = Array.from(new Set(payload.targetUserIds));
-        if (unique.length !== 2 || !unique.every((id) => prompt.validTargetIds.includes(id))) {
-          return { ok: false, error: 'Vui lòng chọn đúng 2 người chơi hợp lệ để ghép đôi.' };
+        if (unique.length > 2 || !unique.every((id) => prompt.validTargetIds.includes(id))) {
+          return { ok: false, error: 'Mục tiêu ghép đôi không hợp lệ.' };
         }
         player.nightSelectedTargets = unique;
-        player.nightActionDone = true;
+        player.nightActionDone = unique.length === 2;
       } else if (player.roleId === 'cursed_wolf') {
         if (payload.chosenFaction !== 'VILLAGER' && payload.chosenFaction !== 'WEREWOLF') {
           return { ok: false, error: 'Vui lòng chọn phe Dân Làng hoặc Ma Sói.' };
@@ -250,12 +253,19 @@ export class GameEngine {
         player.nightSelectedTargets = [];
         player.nightActionDone = true;
       } else if (player.roleId === 'robber') {
-        const targetId = payload.targetUserIds[0];
-        if (targetId && !prompt.validTargetIds.includes(targetId)) {
-          return { ok: false, error: 'Mục tiêu tráo bài không hợp lệ.' };
+        if (payload.actionMode === 'skip') {
+          player.nightActionMode = 'skip';
+          player.nightSelectedTargets = [];
+          player.nightActionDone = true;
+        } else {
+          const targetId = payload.targetUserIds[0];
+          if (targetId && !prompt.validTargetIds.includes(targetId)) {
+            return { ok: false, error: 'Mục tiêu tráo bài không hợp lệ.' };
+          }
+          player.nightActionMode = targetId ? 'rob' : null;
+          player.nightSelectedTargets = targetId ? [targetId] : [];
+          player.nightActionDone = Boolean(targetId);
         }
-        player.nightSelectedTargets = targetId ? [targetId] : [];
-        player.nightActionDone = true;
       }
 
       this.afterNightActionSubmitted(room, () => this.enterNightMain(room));
@@ -266,6 +276,23 @@ export class GameEngine {
     if (room.phase === 'NIGHT_MAIN') {
       const mode = payload.actionMode ?? prompt.actionModes?.[0]?.id ?? null;
 
+      const clearPreviousMainSelections = () => {
+        if (player.effectiveFaction === 'WEREWOLF' || player.roleId === 'lone_wolf') {
+          delete room.wolfVotes[player.userId];
+          if (player.roleId === 'lone_wolf') {
+            scratch.whiteWolfKillTargetId = null;
+          }
+        }
+        if (player.roleId === 'hunter') {
+          player.markedTargetUserId = null;
+        }
+        if (player.roleId === 'jailer' && player.jailTargetUserId) {
+          const prevTarget = room.players.get(player.jailTargetUserId);
+          if (prevTarget) prevTarget.jailedByUserId = null;
+          player.jailTargetUserId = null;
+        }
+      };
+
       // Xử lý riêng các mode không cần mục tiêu (skip, ignite, starve, detonate_illusion, peek)
       if (
         mode === 'skip' ||
@@ -274,9 +301,20 @@ export class GameEngine {
         mode === 'detonate_illusion' ||
         mode === 'peek'
       ) {
+        clearPreviousMainSelections();
         player.nightActionMode = mode;
         player.nightSelectedTargets = [];
         player.nightActionDone = true;
+        this.afterNightActionSubmitted(room, () => this.enterNightWitchOrMorning(room));
+        return { ok: true };
+      }
+
+      // Cho phép bỏ chọn (targetUserIds rỗng) để đổi ý / đổi chế độ trước khi hết giờ
+      if (payload.targetUserIds.length === 0) {
+        clearPreviousMainSelections();
+        player.nightActionMode = mode;
+        player.nightSelectedTargets = [];
+        player.nightActionDone = false;
         this.afterNightActionSubmitted(room, () => this.enterNightWitchOrMorning(room));
         return { ok: true };
       }
@@ -287,12 +325,15 @@ export class GameEngine {
           prompt.validTargetIds.includes(id),
         );
 
+        clearPreviousMainSelections();
+
         // Sói Cô Độc ở đêm chẵn có thể ăn thịt riêng 1 con Sói khác
         if (player.roleId === 'lone_wolf' && room.dayNumber >= 2 && room.dayNumber % 2 === 0) {
           const pickedId = cleanTargets[0];
           const pickedPlayer = pickedId ? room.players.get(pickedId) : undefined;
           if (pickedPlayer && pickedPlayer.effectiveFaction === 'WEREWOLF') {
             scratch.whiteWolfKillTargetId = pickedId ?? null;
+            player.nightActionMode = mode;
             player.nightSelectedTargets = pickedId ? [pickedId] : [];
             player.nightActionDone = true;
             this.afterNightActionSubmitted(room, () => this.enterNightWitchOrMorning(room));
@@ -335,15 +376,13 @@ export class GameEngine {
         const unique = Array.from(new Set(payload.targetUserIds)).filter((id) =>
           prompt.validTargetIds.includes(id),
         );
-        if (player.roleId === 'detective' && unique.length !== 2) {
-          return { ok: false, error: 'Thám Tử cần chọn đúng 2 người chơi.' };
-        }
         if (unique.length === 0) {
-          return { ok: false, error: 'Vui lòng chọn ít nhất 1 mục tiêu hợp lệ.' };
+          return { ok: false, error: 'Mục tiêu không hợp lệ.' };
         }
         player.nightActionMode = mode;
         player.nightSelectedTargets = unique;
-        player.nightActionDone = true;
+        player.nightActionDone =
+          player.roleId === 'detective' ? unique.length === 2 : unique.length > 0;
         this.afterNightActionSubmitted(room, () => this.enterNightWitchOrMorning(room));
         return { ok: true };
       }
@@ -399,8 +438,9 @@ export class GameEngine {
         healVictim: wantHeal,
         poisonTargetId,
       };
+      player.nightWitchHeal = wantHeal;
       player.nightSelectedTargets = poisonTargetId ? [poisonTargetId] : [];
-      player.nightActionDone = true;
+      player.nightActionDone = wantHeal || wantPoison || payload.witchAction === 'none';
 
       this.afterNightActionSubmitted(room, () => this.resolveNightAndEnterMorning(room));
       return { ok: true };
@@ -536,6 +576,9 @@ export class GameEngine {
     if (room.phase !== 'DAY_VOTING') {
       return { ok: false, error: 'Hiện chưa phải pha bỏ phiếu.' };
     }
+    if (room.actionLocked) {
+      return { ok: false, error: 'Đã hết giờ bỏ phiếu, đang chốt kết quả...' };
+    }
 
     const voter = room.players.get(userId);
     if (!voter || !voter.isAlive || voter.isSpectatorModerator) {
@@ -585,6 +628,10 @@ export class GameEngine {
       p.nightActionDone = false;
       p.nightSelectedTargets = [];
       p.nightActionMode = null;
+      p.nightWitchHeal = false;
+      if (p.roleId === 'hunter') {
+        p.markedTargetUserId = null;
+      }
     }
 
     const hasSetupRole =
@@ -654,6 +701,7 @@ export class GameEngine {
       p.nightActionDone = false;
       p.nightSelectedTargets = [];
       p.nightActionMode = null;
+      p.nightWitchHeal = false;
     }
 
     room.systemAnnouncements.push(`🌙 Đêm ${room.dayNumber} buông xuống. Cả làng chìm vào giấc ngủ...`);
@@ -672,6 +720,7 @@ export class GameEngine {
       if (p.roleId === 'witch') {
         p.nightActionDone = false;
         p.nightSelectedTargets = [];
+        p.nightWitchHeal = false;
       }
     }
 
@@ -916,7 +965,7 @@ export class GameEngine {
       postGameDurationSec?: number;
     },
   ): void {
-    if (room.settings.hostMode === 'MANUAL_MODERATOR' || !room.phaseEndsAt) {
+    if (room.settings.hostMode === 'MANUAL_MODERATOR' || !room.phaseEndsAt || room.actionLocked) {
       return;
     }
     const scratch = this.getScratch(room.roomId);
@@ -939,6 +988,20 @@ export class GameEngine {
     }
 
     if (newDurationSec === null) return;
+    if (
+      (room.phase === 'NIGHT_SETUP' ||
+        room.phase === 'NIGHT_MAIN' ||
+        room.phase === 'NIGHT_WITCH') &&
+      scratch.pendingResolveCallback
+    ) {
+      this.transitionToPhaseWithLock(
+        room,
+        room.phase,
+        newDurationSec * 1000,
+        scratch.pendingResolveCallback,
+      );
+      return;
+    }
     const cb = scratch.activeTimeoutCallback;
     this.transitionToPhase(room, room.phase, newDurationSec * 1000, cb);
   }
@@ -1194,30 +1257,18 @@ export class GameEngine {
     return bestId ?? alphaChoice;
   }
 
-  private afterNightActionSubmitted(room: InternalRoomState, onAllDone: () => void): void {
+  private afterNightActionSubmitted(room: InternalRoomState, _onAllDone?: () => void): void {
+    // Không kết thúc pha sớm: người chơi giữ/đổi lựa chọn đến hết giờ rồi xác nhận đồng loạt.
     roomManager.broadcastRoomState(room);
-
-    if (room.settings.hostMode === 'MANUAL_MODERATOR') {
-      return;
-    }
-
-    if (this.areAllEligibleNightActorsDone(room)) {
-      if (room.phaseTimer) {
-        clearTimeout(room.phaseTimer);
-        room.phaseTimer = null;
-      }
-      onAllDone();
-    }
   }
 
-  private areAllEligibleNightActorsDone(room: InternalRoomState): boolean {
+  private hasAnyEligibleNightActor(room: InternalRoomState): boolean {
     for (const p of room.players.values()) {
-      const prompt = buildNightPromptForPlayer(room, p);
-      if (prompt && !p.nightActionDone) {
-        return false;
+      if (buildNightPromptForPlayer(room, p) !== null) {
+        return true;
       }
     }
-    return true;
+    return false;
   }
 
   private scheduleNightStageWithEmptyRandomDelay(
@@ -1227,7 +1278,8 @@ export class GameEngine {
     onComplete: () => void,
   ): void {
     room.phase = phase;
-    const hasEligible = !this.areAllEligibleNightActorsDone(room);
+    room.actionLocked = false;
+    const hasEligible = this.hasAnyEligibleNightActor(room);
     // Chỉ pha đêm đầu tiên của mỗi đêm được cộng thời gian hiệu ứng "trời tối"
     const scratch = this.getScratch(room.roomId);
     const introBonusMs = scratch.pendingNightIntroBonusMs;
@@ -1250,7 +1302,41 @@ export class GameEngine {
       (hasEligible ? normalDurationSec * 1000 : this.getRandomEmptyStageDelayMs(room)) +
       introBonusMs;
 
-    this.transitionToPhase(room, phase, durationMs, onComplete);
+    if (hasEligible) {
+      this.transitionToPhaseWithLock(room, phase, durationMs, onComplete);
+    } else {
+      this.transitionToPhase(room, phase, durationMs, onComplete);
+    }
+  }
+
+  private transitionToPhaseWithLock(
+    room: InternalRoomState,
+    phase: GamePhase,
+    selectDurationMs: number,
+    onResolve: () => void,
+  ): void {
+    this.transitionToPhase(room, phase, selectDurationMs, () => {
+      this.enterActionLockWindow(room, onResolve);
+    });
+    this.getScratch(room.roomId).pendingResolveCallback = onResolve;
+  }
+
+  private enterActionLockWindow(
+    room: InternalRoomState,
+    onResolve: () => void,
+  ): void {
+    const scratch = this.getScratch(room.roomId);
+    scratch.activeTimeoutCallback = null;
+    scratch.pendingResolveCallback = null;
+    room.actionLocked = true;
+    room.phaseEndsAt = Date.now() + PHASE_ANIMATION_MS.actionResolve;
+    roomManager.broadcastRoomState(room);
+
+    room.phaseTimer = setTimeout(() => {
+      room.phaseTimer = null;
+      room.actionLocked = false;
+      onResolve();
+    }, PHASE_ANIMATION_MS.actionResolve);
   }
 
   private getRandomEmptyStageDelayMs(room: InternalRoomState): number {
@@ -1272,10 +1358,12 @@ export class GameEngine {
     }
 
     room.phase = phase;
+    room.actionLocked = false;
     voiceController.enforcePhaseVoiceRules(room);
 
     const scratch = this.getScratch(room.roomId);
     scratch.activeTimeoutCallback = onTimeout;
+    scratch.pendingResolveCallback = null;
 
     if (room.settings.hostMode === 'MANUAL_MODERATOR') {
       room.phaseEndsAt = null;
@@ -1286,6 +1374,7 @@ export class GameEngine {
       room.phaseTimer = setTimeout(() => {
         room.phaseTimer = null;
         scratch.activeTimeoutCallback = null;
+        scratch.pendingResolveCallback = null;
         onTimeout();
       }, autoDurationMs);
     }

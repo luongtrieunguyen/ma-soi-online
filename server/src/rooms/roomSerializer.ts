@@ -241,8 +241,19 @@ export function serializeRoomForUser(
   if (!viewer) {
     throw new Error(`Viewer ${viewerUserId} is not in room ${room.roomId}`);
   }
-  const resolvedNightPrompt =
+  const rawNightPrompt =
     nightPrompt !== undefined ? nightPrompt : buildNightPromptForPlayer(room, viewer);
+  const resolvedNightPrompt: NightActionPrompt | null = rawNightPrompt
+    ? {
+        ...rawNightPrompt,
+        selectedActionMode: rawNightPrompt.selectedActionMode ?? viewer.nightActionMode,
+        witchHealSelected: rawNightPrompt.witchHealSelected ?? viewer.nightWitchHeal,
+        chosenFaction:
+          rawNightPrompt.roleId === 'cursed_wolf' && viewer.nightActionDone
+            ? viewer.effectiveFaction
+            : null,
+      }
+    : null;
 
   const voteCounts = buildVoteCounts(room);
   const players: RoomPlayerView[] = Array.from(room.players.values())
@@ -303,6 +314,7 @@ export function serializeRoomForUser(
     dayNumber: room.dayNumber,
     phaseEndsAt: room.phaseEndsAt,
     isWaitingManualAdvance: room.isWaitingManualAdvance,
+    ...(room.actionLocked ? { actionLocked: true } : {}),
     players,
     myUserId: viewer.userId,
     myRoleId: viewer.roleId,

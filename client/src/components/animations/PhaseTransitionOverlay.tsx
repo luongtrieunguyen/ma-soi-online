@@ -13,8 +13,12 @@ import { DaybreakScene } from './DaybreakScene';
 import { DeathScene } from './DeathScene';
 import { NightFallScene } from './NightFallScene';
 import { PhaseBanner } from './PhaseBanner';
+import {
+  RoleTargetEffect,
+  SeerRevealEffect,
+  type RoleActionEffectKind,
+} from './RoleActionEffects';
 import { RoleDealScene } from './RoleDealScene';
-import { SeerOrbEffect, SeerRevealEffect } from './SeerEffects';
 
 /** Các hiệu ứng chạy lần lượt theo hàng đợi (không chồng lên nhau) */
 type QueuedScene =
@@ -22,7 +26,7 @@ type QueuedScene =
   | { kind: 'night'; dayNumber: number }
   | { kind: 'morning' }
   | { kind: 'death'; cause: DeathCause; dayNumber: number }
-  | { kind: 'seerOrb'; targetUserId: string }
+  | { kind: 'roleEffect'; effectKind: RoleActionEffectKind; targetUserId: string }
   | { kind: 'seerReveal'; targetUserId: string; verdict: SeerVerdict };
 
 interface QueueItem {
@@ -35,20 +39,63 @@ type BannerKind = 'speaking' | 'voting';
 /** Ảnh chụp các giá trị cần theo dõi để biết khi nào phát hiệu ứng */
 interface Tracked {
   phase: GamePhase;
+  actionLocked: boolean;
   deathSeq: number | null;
-  seerTarget: string | null;
   verdictCount: number;
+  triggerSeq: number;
 }
 
-function snapshot(rs: SanitizedRoomState): Tracked {
-  const np = rs.nightPrompt;
+function snapshot(rs: SanitizedRoomState, triggerSeq = 0): Tracked {
   return {
     phase: rs.phase,
+    actionLocked: Boolean(rs.actionLocked),
     deathSeq: rs.myDeath?.seq ?? null,
-    seerTarget:
-      np && np.roleId === 'seer' && np.alreadySubmitted ? (np.selectedTargetIds[0] ?? null) : null,
     verdictCount: rs.seerHistory.filter((h) => h.verdict).length,
+    triggerSeq,
   };
+}
+
+function collectLockedActionEffects(
+  rs: SanitizedRoomState,
+): Array<{ kind: RoleActionEffectKind; targetUserId: string }> {
+  const prompt = rs.nightPrompt;
+  if (!prompt) return [];
+  const items: Array<{ kind: RoleActionEffectKind; targetUserId: string }> = [];
+  const mode = prompt.selectedActionMode ?? prompt.actionModes?.[0]?.id ?? null;
+
+  if (prompt.roleId === 'seer' || (prompt.roleId === 'wolf_seer' && mode === 'wolf_seer_inspect')) {
+    if (prompt.selectedTargetIds[0]) {
+      items.push({ kind: 'seer', targetUserId: prompt.selectedTargetIds[0] });
+    }
+  } else if (prompt.roleId === 'hunter') {
+    if (prompt.selectedTargetIds[0]) {
+      items.push({ kind: 'hunter', targetUserId: prompt.selectedTargetIds[0] });
+    }
+  } else if (
+    prompt.roleId === 'bodyguard' ||
+    (prompt.roleId === 'guardian_wolf' && mode === 'guardian_wolf_protect')
+  ) {
+    if (prompt.selectedTargetIds[0]) {
+      items.push({ kind: 'bodyguard', targetUserId: prompt.selectedTargetIds[0] });
+    }
+  } else if (prompt.roleId === 'witch') {
+    if (prompt.witchHealSelected && prompt.bittenVictimId) {
+      items.push({ kind: 'witch_heal', targetUserId: prompt.bittenVictimId });
+    }
+    if (prompt.selectedTargetIds[0]) {
+      items.push({ kind: 'witch_poison', targetUserId: prompt.selectedTargetIds[0] });
+    }
+  } else if (
+    (rs.myFaction === 'WEREWOLF' || prompt.roleId === 'lone_wolf') &&
+    mode !== 'nightmare_mute' &&
+    mode !== 'skip'
+  ) {
+    for (const targetId of prompt.selectedTargetIds) {
+      items.push({ kind: 'werewolf', targetUserId: targetId });
+    }
+  }
+
+  return items;
 }
 
 /** Thời gian tự đóng (ms); null = cảnh tự gọi onDone hoặc chờ người chơi bấm */
@@ -57,35 +104,68 @@ const AUTO_CLOSE_MS: Record<QueuedScene['kind'], number | null> = {
   night: PHASE_ANIMATION_MS.nightIntro - 500,
   morning: PHASE_ANIMATION_MS.morningReveal - 500,
   death: 9000,
-  seerOrb: null,
+  roleEffect: null,
   seerReveal: null,
 };
 
 let nextId = 1;
 
-interface PhaseTransitionOverlayProps {
-  roomState: SanitizedRoomState;
+export interface TriggeredRoleEffectBatch {
+  seq: number;
+  items: Array<{ kind: RoleActionEffectKind; targetUserId: string }>;
 }
 
-export function PhaseTransitionOverlay({ roomState }: PhaseTransitionOverlayProps) {
+interface PhaseTransitionOverlayProps {
+  roomState: SanitizedRoomState;
+  triggeredEffects?: TriggeredRoleEffectBatch | null;
+}
+
+export function PhaseTransitionOverlay({
+  roomState,
+  triggeredEffects = null,
+}: PhaseTransitionOverlayProps) {
   const reduceMotion = useReducedMotion() ?? false;
-  const [tracked, setTracked] = useState<Tracked>(() => snapshot(roomState));
+  const [tracked, setTracked] = useState<Tracked>(() =>
+    snapshot(roomState, triggeredEffects?.seq ?? 0),
+  );
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [banner, setBanner] = useState<{ kind: BannerKind; key: number } | null>(null);
 
   // So sánh với lần trước ngay trong lúc render (mẫu "điều chỉnh state khi prop đổi").
   // Lần render đầu (vào phòng / kết nối lại) không phát hiệu ứng nào.
-  const now = snapshot(roomState);
+  const currentTriggerSeq = triggeredEffects?.seq ?? 0;
+  const now = snapshot(roomState, currentTriggerSeq);
   if (
     now.phase !== tracked.phase ||
+    now.actionLocked !== tracked.actionLocked ||
     now.deathSeq !== tracked.deathSeq ||
-    now.seerTarget !== tracked.seerTarget ||
-    now.verdictCount !== tracked.verdictCount
+    now.verdictCount !== tracked.verdictCount ||
+    now.triggerSeq !== tracked.triggerSeq
   ) {
     setTracked(now);
     const add: QueuedScene[] = [];
     let phaseScene: QueuedScene | null = null;
     let deathScene: QueuedScene | null = null;
+
+    if (!tracked.actionLocked && now.actionLocked) {
+      for (const item of collectLockedActionEffects(roomState)) {
+        add.push({
+          kind: 'roleEffect',
+          effectKind: item.kind,
+          targetUserId: item.targetUserId,
+        });
+      }
+    }
+
+    if (now.triggerSeq !== tracked.triggerSeq && triggeredEffects && triggeredEffects.items.length > 0) {
+      for (const item of triggeredEffects.items) {
+        add.push({
+          kind: 'roleEffect',
+          effectKind: item.kind,
+          targetUserId: item.targetUserId,
+        });
+      }
+    }
 
     if (now.phase !== tracked.phase) {
       const prev = tracked.phase;
@@ -111,10 +191,6 @@ export function PhaseTransitionOverlay({ roomState }: PhaseTransitionOverlayProp
     } else {
       if (deathScene) add.push(deathScene);
       if (phaseScene) add.push(phaseScene);
-    }
-
-    if (now.seerTarget && now.seerTarget !== tracked.seerTarget) {
-      add.push({ kind: 'seerOrb', targetUserId: now.seerTarget });
     }
 
     if (now.verdictCount > tracked.verdictCount) {
@@ -186,9 +262,10 @@ export function PhaseTransitionOverlay({ roomState }: PhaseTransitionOverlayProp
         )}
       </AnimatePresence>
 
-      {current && scene?.kind === 'seerOrb' && (
-        <SeerOrbEffect
+      {current && scene?.kind === 'roleEffect' && (
+        <RoleTargetEffect
           key={current.id}
+          kind={scene.effectKind}
           targetUserId={scene.targetUserId}
           reduceMotion={reduceMotion}
           onDone={finishCurrent}

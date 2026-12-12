@@ -141,6 +141,9 @@ export interface NightActionPrompt {
   actionModes?: Array<{ id: string; label: string; minTargets: number; maxTargets: number }>;
   alreadySubmitted: boolean;
   selectedTargetIds: string[];
+  selectedActionMode?: string | null;
+  witchHealSelected?: boolean;
+  chosenFaction?: FactionWinId | null;
 }
 
 export interface DayActionPrompt {
@@ -188,6 +191,8 @@ export interface SanitizedRoomState {
   dayNumber: number;
   phaseEndsAt: number | null;
   isWaitingManualAdvance: boolean;
+  /** True trong vài giây cuối pha chọn để khóa lựa chọn và phát hiệu ứng hành động */
+  actionLocked?: boolean;
   players: RoomPlayerView[];
   myUserId: string;
   myRoleId: string | null;
