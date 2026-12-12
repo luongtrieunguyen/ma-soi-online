@@ -18,7 +18,8 @@ import { voiceController } from '../voice/voiceController';
 import type { InternalPlayerState, InternalRoomState } from './types';
 import { clampNumber, validateAndNormalizeRoomSettings } from './validation';
 
-const DISCONNECT_TIMEOUT_MS = 10_000;
+const LOBBY_DISCONNECT_TIMEOUT_MS = 15_000;
+const MATCH_DISCONNECT_TIMEOUT_MS = 30_000;
 const MAX_SPECTATORS = 12;
 
 function generateShortRoomId(): string {
@@ -51,6 +52,7 @@ export function createInitialPlayerState(params: {
   isHost: boolean;
   isSpectatorModerator: boolean;
   isSpectator?: boolean;
+  isBot?: boolean;
 }): InternalPlayerState {
   const isSpectator = Boolean(params.isSpectator);
   return {
@@ -62,6 +64,7 @@ export function createInitialPlayerState(params: {
     isHost: params.isHost,
     isSpectatorModerator: params.isSpectatorModerator,
     isSpectator,
+    isBot: Boolean(params.isBot),
     isAlive: !params.isSpectatorModerator && !isSpectator,
     isConnected: true,
     disconnectTimer: null,
@@ -136,21 +139,68 @@ export class RoomManager {
 
   public listPublicRooms(): PublicRoomSummary[] {
     return Array.from(this.rooms.values())
+      .filter((room) => !room.isSandbox)
       .sort((a, b) => b.createdAt - a.createdAt)
       .map(serializePublicRoomSummary);
+  }
+
+  private createSandboxBot(roomId: string, seatNumber: number): InternalPlayerState {
+    const avatarIdx = ((seatNumber - 1) % 8) + 1;
+    const now = new Date().toISOString();
+    return createInitialPlayerState({
+      user: {
+        id: `npc_${roomId}_${seatNumber}`,
+        displayName: `NPC ${seatNumber}`,
+        avatarKey: `avatar-${avatarIdx}`,
+        rankPoints: 1000,
+        gamesPlayed: 0,
+        gamesWon: 0,
+        createdAt: now,
+        lastSeenAt: now,
+      },
+      socketId: '',
+      seatNumber,
+      isHost: false,
+      isSpectatorModerator: false,
+      isSpectator: false,
+      isBot: true,
+    });
+  }
+
+  private syncSandboxBots(room: InternalRoomState): void {
+    if (!room.isSandbox) return;
+    for (const [uid, p] of room.players.entries()) {
+      if (p.isBot) {
+        room.players.delete(uid);
+      }
+    }
+    for (let seat = 1; seat <= room.settings.maxPlayers; seat += 1) {
+      const bot = this.createSandboxBot(room.roomId, seat);
+      room.players.set(bot.userId, bot);
+    }
   }
 
   public createRoom(
     hostUser: UserProfile,
     socketId: string,
     rawSettings: Partial<RoomSettings>,
+    options?: { isSandbox?: boolean },
   ): { ok: true; room: InternalRoomState } | { ok: false; error: string } {
     const existingRoomId = this.userToRoom.get(hostUser.id);
     if (existingRoomId) {
       this.leaveRoom(hostUser.id, existingRoomId);
     }
 
-    const validation = validateAndNormalizeRoomSettings(rawSettings);
+    const isSandbox = Boolean(options?.isSandbox);
+    const inputSettings: Partial<RoomSettings> = isSandbox
+      ? {
+          ...rawSettings,
+          hostMode: 'MANUAL_MODERATOR',
+          roomName: rawSettings.roomName?.trim() || 'Phòng Ảo Sandbox',
+        }
+      : rawSettings;
+
+    const validation = validateAndNormalizeRoomSettings(inputSettings);
     if (!validation.ok || !validation.normalizedSettings) {
       return { ok: false, error: validation.error ?? 'Cấu hình phòng không hợp lệ.' };
     }
@@ -180,7 +230,9 @@ export class RoomManager {
       players: new Map([[hostUser.id, hostPlayer]]),
       chatMessages: [],
       systemAnnouncements: [
-        `${hostUser.displayName} đã tạo phòng "${validation.normalizedSettings.roomName}".`,
+        isSandbox
+          ? `🧪 ${hostUser.displayName} đã mở Phòng Ảo Sandbox (${validation.normalizedSettings.maxPlayers} NPC).`
+          : `${hostUser.displayName} đã tạo phòng "${validation.normalizedSettings.roomName}".`,
       ],
       startedAt: null,
       pendingWolfVictimId: null,
@@ -196,9 +248,15 @@ export class RoomManager {
       berserkActiveTonight: false,
       kittenInfectTonight: false,
       recentDeathUserIds: [],
+      isSandbox,
+      sandboxViewingNpcId: null,
       gameOverSummary: null,
       createdAt: Date.now(),
     };
+
+    if (isSandbox) {
+      this.syncSandboxBots(room);
+    }
 
     this.rooms.set(roomId, room);
     this.userToRoom.set(hostUser.id, roomId);
@@ -230,6 +288,10 @@ export class RoomManager {
       this.userToRoom.set(user.id, roomId);
       this.broadcastRoomState(room);
       return { ok: true, room, isReconnect: true };
+    }
+
+    if (room.isSandbox) {
+      return { ok: false, error: 'Đây là Phòng Ảo Sandbox riêng của Admin.' };
     }
 
     // Nếu người chơi đang ở phòng khác thì rời phòng cũ trước
@@ -416,7 +478,7 @@ export class RoomManager {
   public handleSocketDisconnect(socketId: string): void {
     for (const room of this.rooms.values()) {
       for (const player of room.players.values()) {
-        if (player.socketId !== socketId) continue;
+        if (player.isBot || player.socketId !== socketId) continue;
 
         player.isConnected = false;
         player.socketId = null;
@@ -433,15 +495,18 @@ export class RoomManager {
           clearTimeout(player.disconnectTimer);
         }
 
-        // Mất kết nối quá 10 giây -> tự động off và out ra khỏi tất cả phòng
+        // Ở phòng chờ giữ chỗ 15 giây, đang trong trận giữ chỗ 30 giây
+        const timeoutMs =
+          room.phase === 'LOBBY' ? LOBBY_DISCONNECT_TIMEOUT_MS : MATCH_DISCONNECT_TIMEOUT_MS;
+        const timeoutSec = Math.round(timeoutMs / 1000);
         player.disconnectTimer = setTimeout(() => {
           if (!player.isConnected) {
             room.systemAnnouncements.push(
-              `🔌 ${player.displayName} mất kết nối quá 10 giây và đã bị đưa ra khỏi phòng.`,
+              `🔌 ${player.displayName} mất kết nối quá ${timeoutSec} giây và đã bị đưa ra khỏi phòng.`,
             );
             this.removeUserFromAllRooms(player.userId);
           }
-        }, DISCONNECT_TIMEOUT_MS);
+        }, timeoutMs);
 
         this.broadcastRoomState(room);
         return;
@@ -558,6 +623,7 @@ export class RoomManager {
         const merged: Partial<RoomSettings> = {
           ...room.settings,
           ...patch,
+          ...(room.isSandbox ? { hostMode: 'MANUAL_MODERATOR' as const } : {}),
         };
         const validation = validateAndNormalizeRoomSettings(merged);
         if (!validation.ok || !validation.normalizedSettings) {
@@ -568,7 +634,7 @@ export class RoomManager {
         const hostAddsPlayingSeat = actor.isSpectatorModerator && !wantSpectator ? 1 : 0;
         const requiredSeats = getPlayingSeatCount(room) + hostAddsPlayingSeat;
 
-        if (validation.normalizedSettings.maxPlayers < requiredSeats) {
+        if (!room.isSandbox && validation.normalizedSettings.maxPlayers < requiredSeats) {
           return {
             ok: false,
             error: `Số người chơi (${validation.normalizedSettings.maxPlayers}) không đủ chỗ (cần ít nhất ${requiredSeats} ghế).`,
@@ -576,6 +642,10 @@ export class RoomManager {
         }
 
         room.settings = validation.normalizedSettings;
+
+        if (room.isSandbox) {
+          this.syncSandboxBots(room);
+        }
 
         if (room.phase === 'LOBBY') {
           actor.isSpectatorModerator = wantSpectator;
@@ -632,8 +702,13 @@ export class RoomManager {
     room.berserkActiveTonight = false;
     room.kittenInfectTonight = false;
     room.recentDeathUserIds = [];
+    room.sandboxViewingNpcId = null;
     room.gameOverSummary = null;
-    room.systemAnnouncements = ['Phòng đã sẵn sàng cho ván đấu mới.'];
+    room.systemAnnouncements = [
+      room.isSandbox
+        ? '🧪 Phòng Ảo Sandbox đã sẵn sàng cho ván mới.'
+        : 'Phòng đã sẵn sàng cho ván đấu mới.',
+    ];
 
     const wantModSpectator = room.settings.hostMode === 'MANUAL_MODERATOR';
     const existingSeatedOrMod: InternalPlayerState[] = [];
@@ -694,7 +769,11 @@ export class RoomManager {
 
     for (const player of existingSeatedOrMod) {
       player.isSpectator = false;
-      player.isSpectatorModerator = player.isHost ? wantModSpectator : false;
+      player.isSpectatorModerator = room.isSandbox
+        ? player.isHost
+        : player.isHost
+          ? wantModSpectator
+          : false;
       player.isAlive = !player.isSpectatorModerator;
       if (player.isSpectatorModerator) {
         player.seatNumber = 0;
@@ -703,6 +782,10 @@ export class RoomManager {
         assignedPlayingSeats += 1;
       }
       resetPlayerRuntimeFields(player);
+    }
+
+    if (room.isSandbox) {
+      this.syncSandboxBots(room);
     }
 
     for (const spec of waitingSpectators) {

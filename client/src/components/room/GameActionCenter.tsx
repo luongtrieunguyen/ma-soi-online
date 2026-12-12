@@ -19,7 +19,7 @@ import {
   type GamePhase,
   type SanitizedRoomState,
 } from '@shared/index';
-import { RoleAvatar } from '../RoleAvatar';
+import { RoleAvatar } from '../roles/RoleAvatar';
 import { getFactionWinLabel, getRoleName, isDayPhaseClient, isNightPhaseClient } from '../../utils/roleHelpers';
 
 interface GameActionCenterProps {

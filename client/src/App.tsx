@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   ChatChannelType,
   ChatMessage,
@@ -11,7 +11,13 @@ import type {
 import { LobbyPage } from './pages/LobbyPage';
 import { LoginPage } from './pages/LoginPage';
 import { RoomPage } from './pages/RoomPage';
-import { clearSessionIds } from './services/api';
+import {
+  clearSessionIds,
+  getSavedActiveRoomId,
+  getSavedSessionToken,
+  restoreSession,
+  setSavedActiveRoomId,
+} from './services/api';
 import {
   connectAppSocket,
   disconnectAppSocket,
@@ -20,6 +26,10 @@ import {
 
 export function App() {
   const [user, setUser] = useState<UserProfile | null>(null);
+  const [restoringSession, setRestoringSession] = useState<boolean>(() =>
+    Boolean(getSavedSessionToken()),
+  );
+  const [reconnecting, setReconnecting] = useState(false);
   const [rooms, setRooms] = useState<PublicRoomSummary[]>([]);
   const [roomState, setRoomState] = useState<SanitizedRoomState | null>(null);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
@@ -28,6 +38,34 @@ export function App() {
   const [roomError, setRoomError] = useState<string | null>(null);
 
   const socket = getAppSocket();
+  const activeRoomIdRef = useRef<string | null>(getSavedActiveRoomId());
+
+  useEffect(() => {
+    if (roomState?.roomId) {
+      activeRoomIdRef.current = roomState.roomId;
+      setSavedActiveRoomId(roomState.roomId);
+    }
+  }, [roomState?.roomId]);
+
+  // Khôi phục phiên đăng nhập khi người chơi reload / F5 trình duyệt
+  useEffect(() => {
+    if (!getSavedSessionToken()) return;
+    let active = true;
+    restoreSession()
+      .then((res) => {
+        if (!active || !res) return;
+        const roomToRejoin = res.activeRoomId ?? getSavedActiveRoomId();
+        activeRoomIdRef.current = roomToRejoin;
+        setSavedActiveRoomId(roomToRejoin);
+        setUser(res.user);
+      })
+      .finally(() => {
+        if (active) setRestoringSession(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!user) return;
@@ -40,6 +78,30 @@ export function App() {
           setRooms(res.data);
         }
       });
+    };
+
+    const handleConnectOrReconnect = () => {
+      setReconnecting(false);
+      const roomToRejoin = activeRoomIdRef.current;
+      if (roomToRejoin) {
+        appSocket.emit('room:join', { userId: user.id, roomId: roomToRejoin }, (res) => {
+          if (res.ok && res.data) {
+            setRoomState(res.data);
+            setSavedActiveRoomId(res.data.roomId);
+          } else {
+            activeRoomIdRef.current = null;
+            setSavedActiveRoomId(null);
+            setRoomState(null);
+            subscribeLobby();
+          }
+        });
+        return;
+      }
+      subscribeLobby();
+    };
+
+    const onDisconnect = () => {
+      setReconnecting(true);
     };
 
     const onRoomsUpdated = (updatedRooms: PublicRoomSummary[]) => {
@@ -59,13 +121,16 @@ export function App() {
     };
 
     const onKicked = (payload: { reason: string }) => {
+      activeRoomIdRef.current = null;
+      setSavedActiveRoomId(null);
       setRoomState(null);
       setChatMessages([]);
       setLobbyError(payload.reason);
       subscribeLobby();
     };
 
-    appSocket.on('connect', subscribeLobby);
+    appSocket.on('connect', handleConnectOrReconnect);
+    appSocket.on('disconnect', onDisconnect);
     appSocket.on('lobby:rooms_updated', onRoomsUpdated);
     appSocket.on('room:state', onRoomState);
     appSocket.on('chat:history', onChatHistory);
@@ -73,11 +138,12 @@ export function App() {
     appSocket.on('room:kicked_to_lobby', onKicked);
 
     if (appSocket.connected) {
-      subscribeLobby();
+      handleConnectOrReconnect();
     }
 
     return () => {
-      appSocket.off('connect', subscribeLobby);
+      appSocket.off('connect', handleConnectOrReconnect);
+      appSocket.off('disconnect', onDisconnect);
       appSocket.off('lobby:rooms_updated', onRoomsUpdated);
       appSocket.off('room:state', onRoomState);
       appSocket.off('chat:history', onChatHistory);
@@ -96,6 +162,8 @@ export function App() {
           setLobbyError(res.error ?? 'Không thể vào phòng.');
           return;
         }
+        activeRoomIdRef.current = res.data.roomId;
+        setSavedActiveRoomId(res.data.roomId);
         setRoomState(res.data);
       });
     },
@@ -103,25 +171,31 @@ export function App() {
   );
 
   const handleCreateRoom = useCallback(
-    (settings: RoomSettings) => {
+    (settings: RoomSettings, isSandbox?: boolean) => {
       if (!user) return;
       setCreatingRoom(true);
       setLobbyError(null);
-      socket.emit('room:create', { userId: user.id, settings }, (res) => {
-        setCreatingRoom(false);
-        if (!res.ok || !res.data) {
-          setLobbyError(res.error ?? 'Không thể tạo phòng.');
-          return;
-        }
-        // Tự động join để nhận SanitizedRoomState + chat history
-        handleJoinRoom(res.data.roomId);
-      });
+      socket.emit(
+        'room:create',
+        { userId: user.id, settings, ...(isSandbox ? { isSandbox: true } : {}) },
+        (res) => {
+          setCreatingRoom(false);
+          if (!res.ok || !res.data) {
+            setLobbyError(res.error ?? 'Không thể tạo phòng.');
+            return;
+          }
+          // Tự động join để nhận SanitizedRoomState + chat history
+          handleJoinRoom(res.data.roomId);
+        },
+      );
     },
     [handleJoinRoom, socket, user],
   );
 
   const handleLeaveRoom = useCallback(() => {
     if (!user || !roomState) return;
+    activeRoomIdRef.current = null;
+    setSavedActiveRoomId(null);
     socket.emit('room:leave', { userId: user.id, roomId: roomState.roomId }, () => {
       setRoomState(null);
       setChatMessages([]);
@@ -136,12 +210,22 @@ export function App() {
     if (user && roomState) {
       socket.emit('room:leave', { userId: user.id, roomId: roomState.roomId });
     }
+    activeRoomIdRef.current = null;
     disconnectAppSocket();
     clearSessionIds();
+    setReconnecting(false);
     setRoomState(null);
     setChatMessages([]);
     setUser(null);
   }, [roomState, socket, user]);
+
+  if (restoringSession) {
+    return (
+      <div className="flex min-h-screen items-center justify-center text-sm text-slate-300">
+        🔄 Đang khôi phục phiên chơi...
+      </div>
+    );
+  }
 
   if (!user) {
     return <LoginPage onLoggedIn={setUser} />;
@@ -154,6 +238,7 @@ export function App() {
         roomState={roomState}
         messages={chatMessages}
         roomError={roomError}
+        reconnecting={reconnecting}
         onStartGame={() => {
           setRoomError(null);
           socket.emit('room:start', { roomId: roomState.roomId }, (res) => {
@@ -260,6 +345,32 @@ export function App() {
               if (!res.ok) setRoomError(res.error ?? 'Không gửi được tin nhắn.');
             },
           );
+        }}
+        onSandboxSetPerspective={(npcUserId) => {
+          setRoomError(null);
+          socket.emit(
+            'sandbox:set_perspective',
+            { roomId: roomState.roomId, npcUserId },
+            (res) => {
+              if (!res.ok) setRoomError(res.error ?? 'Không thể chuyển góc nhìn NPC.');
+            },
+          );
+        }}
+        onSandboxQuickVote={(targetUserId) => {
+          setRoomError(null);
+          socket.emit(
+            'sandbox:quick_vote',
+            { roomId: roomState.roomId, targetUserId },
+            (res) => {
+              if (!res.ok) setRoomError(res.error ?? 'Không thể vote nhanh Sandbox.');
+            },
+          );
+        }}
+        onSandboxResetMatch={() => {
+          setRoomError(null);
+          socket.emit('sandbox:reset_match', { roomId: roomState.roomId }, (res) => {
+            if (!res.ok) setRoomError(res.error ?? 'Không thể tạo ván Sandbox mới.');
+          });
         }}
       />
     );

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Clock, Save, Sliders, X } from 'lucide-react';
 import type { GamePhase, RoomSettings } from '@shared/index';
-import { RoleDeckConfigurator } from '../RoleDeckConfigurator';
+import { RoleDeckConfigurator } from '../roles/RoleDeckConfigurator';
 
 interface EditRoomModalProps {
   open: boolean;

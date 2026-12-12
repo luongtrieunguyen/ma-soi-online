@@ -16,7 +16,7 @@ export interface SocketResponse<T = undefined> {
 export interface ClientToServerEvents {
   'lobby:subscribe': (cb?: (res: SocketResponse<PublicRoomSummary[]>) => void) => void;
   'room:create': (
-    payload: { userId: string; settings: RoomSettings },
+    payload: { userId: string; settings: RoomSettings; isSandbox?: boolean },
     cb: (res: SocketResponse<{ roomId: string }>) => void,
   ) => void;
   'room:join': (
@@ -76,6 +76,18 @@ export interface ClientToServerEvents {
       content: string;
       targetUserId?: string;
     },
+    cb: (res: SocketResponse) => void,
+  ) => void;
+  'sandbox:set_perspective': (
+    payload: { roomId: string; npcUserId: string | null },
+    cb: (res: SocketResponse) => void,
+  ) => void;
+  'sandbox:quick_vote': (
+    payload: { roomId: string; targetUserId: string | null },
+    cb: (res: SocketResponse) => void,
+  ) => void;
+  'sandbox:reset_match': (
+    payload: { roomId: string },
     cb: (res: SocketResponse) => void,
   ) => void;
   'voice:mic_start': (payload: { roomId: string }, cb: (res: SocketResponse) => void) => void;

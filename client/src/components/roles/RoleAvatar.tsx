@@ -13,7 +13,7 @@ import {
   Users,
 } from 'lucide-react';
 import { ROLE_MAP } from '@shared/index';
-import { getFactionMeta } from '../utils/roleHelpers';
+import { getFactionMeta } from '../../utils/roleHelpers';
 
 interface RoleAvatarProps {
   roleId: string;

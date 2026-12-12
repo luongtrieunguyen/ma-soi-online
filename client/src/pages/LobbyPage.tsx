@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   BookOpen,
   Crown,
+  FlaskConical,
   LogOut,
   Moon,
   PlusCircle,
@@ -17,18 +18,19 @@ import {
   type RoomSettings,
   type UserProfile,
 } from '@shared/index';
-import { RoleDetailModal } from '../components/RoleDetailModal';
+import { AdminStudioTab } from '../components/admin/AdminStudioTab';
+import { RoleDetailModal } from '../components/roles/RoleDetailModal';
 import { getPhaseLabel } from '../utils/roleHelpers';
-import { CreateRoomTab } from './CreateRoomTab';
-import { ProfileTab } from './ProfileTab';
+import { CreateRoomTab } from '../components/lobby/CreateRoomTab';
+import { ProfileTab } from '../components/lobby/ProfileTab';
 
-type LobbyTab = 'rooms' | 'create' | 'profile';
+type LobbyTab = 'rooms' | 'create' | 'profile' | 'admin';
 
 interface LobbyPageProps {
   user: UserProfile;
   rooms: PublicRoomSummary[];
   onJoinRoom: (roomId: string) => void;
-  onCreateRoom: (settings: RoomSettings) => void;
+  onCreateRoom: (settings: RoomSettings, isSandbox?: boolean) => void;
   creatingRoom: boolean;
   lobbyError: string | null;
   onUserUpdated: (user: UserProfile) => void;
@@ -109,6 +111,21 @@ export function LobbyPage({
               <UserCircle className="h-4 w-4" />
               <span>Hồ sơ</span>
             </button>
+
+            {user.isAdmin && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('admin')}
+                className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
+                  activeTab === 'admin'
+                    ? 'bg-amber-500 text-slate-950 shadow'
+                    : 'border border-amber-400/35 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25'
+                }`}
+              >
+                <FlaskConical className="h-4 w-4" />
+                <span>Admin Test</span>
+              </button>
+            )}
 
             <div className="mx-1 hidden h-6 w-px bg-white/10 sm:block" />
 
@@ -275,6 +292,16 @@ export function LobbyPage({
         {/* Tab 3: Profile */}
         {activeTab === 'profile' && (
           <ProfileTab user={user} onUserUpdated={onUserUpdated} />
+        )}
+
+        {/* Tab 4: Admin Test (chỉ hiển thị với tài khoản Admin) */}
+        {activeTab === 'admin' && user.isAdmin && (
+          <AdminStudioTab
+            adminUsername={user.id}
+            onCreateSandboxRoom={(settings) => onCreateRoom(settings, true)}
+            creating={creatingRoom}
+            error={lobbyError}
+          />
         )}
       </div>
 

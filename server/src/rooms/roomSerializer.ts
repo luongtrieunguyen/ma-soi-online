@@ -235,6 +235,7 @@ export function serializeRoomForUser(
   room: InternalRoomState,
   viewerUserId: string,
   nightPrompt?: NightActionPrompt | null,
+  options?: { skipSandboxBundle?: boolean },
 ): SanitizedRoomState {
   const viewer = room.players.get(viewerUserId);
   if (!viewer) {
@@ -263,6 +264,7 @@ export function serializeRoomForUser(
         isHost: p.isHost,
         isSpectatorModerator: p.isSpectatorModerator,
         isSpectator: p.isSpectator,
+        ...(p.isBot ? { isBot: true } : {}),
         isAlive: p.isAlive,
         isConnected: p.isConnected,
         isMicOn: p.isMicOn,
@@ -334,6 +336,35 @@ export function serializeRoomForUser(
 
   if (room.phase === 'GAME_OVER' && room.gameOverSummary) {
     state.gameOverSummary = room.gameOverSummary;
+  }
+
+  if (room.isSandbox && viewer.isHost && !options?.skipSandboxBundle) {
+    state.isSandbox = true;
+    state.sandboxViewingNpcId = room.sandboxViewingNpcId ?? null;
+    state.sandboxNpcs = Array.from(room.players.values())
+      .filter((p) => p.isBot)
+      .sort((a, b) => a.seatNumber - b.seatNumber)
+      .map((npc) => ({
+        userId: npc.userId,
+        displayName: npc.displayName,
+        seatNumber: npc.seatNumber,
+        roleId: npc.roleId,
+        isAlive: npc.isAlive,
+        hasNightActionNow: buildNightPromptForPlayer(room, npc) !== null,
+        nightActionDone: npc.nightActionDone,
+        votedForUserId: npc.votedForUserId,
+      }));
+
+    if (room.sandboxViewingNpcId && room.players.has(room.sandboxViewingNpcId)) {
+      state.sandboxPerspectiveState = serializeRoomForUser(
+        room,
+        room.sandboxViewingNpcId,
+        undefined,
+        { skipSandboxBundle: true },
+      );
+    } else {
+      state.sandboxPerspectiveState = null;
+    }
   }
 
   return state;

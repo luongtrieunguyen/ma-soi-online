@@ -1,6 +1,13 @@
-import type { LoginResponse, UserProfile, UserProfileWithHistory } from '@shared/index';
+import type {
+  LoginResponse,
+  SessionRestoreResponse,
+  UserProfile,
+  UserProfileWithHistory,
+} from '@shared/index';
 
 const STORAGE_USERNAME_KEY = 'ma_soi_username';
+const STORAGE_SESSION_TOKEN_KEY = 'ma_soi_session_token';
+const STORAGE_ACTIVE_ROOM_KEY = 'ma_soi_active_room_id';
 const LEGACY_USER_ID_KEY = 'ma_soi_user_id';
 const LEGACY_USER_NAME_KEY = 'ma_soi_display_name';
 
@@ -26,12 +33,33 @@ export function getSavedUsername(): string {
   return localStorage.getItem(STORAGE_USERNAME_KEY) ?? '';
 }
 
-export function saveSessionUsername(user: UserProfile): void {
+export function getSavedSessionToken(): string | null {
+  return localStorage.getItem(STORAGE_SESSION_TOKEN_KEY);
+}
+
+export function getSavedActiveRoomId(): string | null {
+  return localStorage.getItem(STORAGE_ACTIVE_ROOM_KEY);
+}
+
+export function setSavedActiveRoomId(roomId: string | null): void {
+  if (roomId) {
+    localStorage.setItem(STORAGE_ACTIVE_ROOM_KEY, roomId);
+  } else {
+    localStorage.removeItem(STORAGE_ACTIVE_ROOM_KEY);
+  }
+}
+
+export function saveSessionAuth(user: UserProfile, sessionToken?: string): void {
   localStorage.setItem(STORAGE_USERNAME_KEY, user.id);
+  if (sessionToken) {
+    localStorage.setItem(STORAGE_SESSION_TOKEN_KEY, sessionToken);
+  }
 }
 
 export function clearSessionIds(): void {
   localStorage.removeItem(STORAGE_USERNAME_KEY);
+  localStorage.removeItem(STORAGE_SESSION_TOKEN_KEY);
+  localStorage.removeItem(STORAGE_ACTIVE_ROOM_KEY);
   localStorage.removeItem(LEGACY_USER_ID_KEY);
   localStorage.removeItem(LEGACY_USER_NAME_KEY);
 }
@@ -41,7 +69,7 @@ export async function loginUser(username: string, password: string): Promise<Log
     method: 'POST',
     body: JSON.stringify({ username, password }),
   });
-  saveSessionUsername(result.user);
+  saveSessionAuth(result.user, result.sessionToken);
   return result;
 }
 
@@ -50,8 +78,24 @@ export async function registerUser(username: string, password: string): Promise<
     method: 'POST',
     body: JSON.stringify({ username, password }),
   });
-  saveSessionUsername(result.user);
+  saveSessionAuth(result.user, result.sessionToken);
   return result;
+}
+
+export async function restoreSession(): Promise<SessionRestoreResponse | null> {
+  const token = getSavedSessionToken();
+  if (!token) return null;
+  try {
+    const result = await requestJson<SessionRestoreResponse>('/api/auth/session', {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    saveSessionAuth(result.user);
+    return result;
+  } catch {
+    localStorage.removeItem(STORAGE_SESSION_TOKEN_KEY);
+    localStorage.removeItem(STORAGE_ACTIVE_ROOM_KEY);
+    return null;
+  }
 }
 
 export async function fetchUserProfile(userId: string): Promise<UserProfileWithHistory> {
@@ -69,7 +113,7 @@ export async function updateUserProfile(
       body: JSON.stringify(payload),
     },
   );
-  saveSessionUsername(updated);
+  saveSessionAuth(updated);
   return updated;
 }
 

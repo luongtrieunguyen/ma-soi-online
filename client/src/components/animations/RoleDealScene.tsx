@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ChevronDown } from 'lucide-react';
 import { ROLE_MAP, type SanitizedRoomState } from '@shared/index';
-import { RoleAvatar } from '../RoleAvatar';
+import { RoleAvatar } from '../roles/RoleAvatar';
 import { getFactionMeta } from '../../utils/roleHelpers';
 
 interface RoleDealSceneProps {

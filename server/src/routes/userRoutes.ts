@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { getDatabaseRepository } from '../db/index';
+import { attachAdminFlag } from './authRoutes';
 
 export const userRouter = Router();
 
@@ -25,7 +26,7 @@ userRouter.get('/:userId/profile', async (req, res) => {
       res.status(404).json({ ok: false, error: 'Không tìm thấy người chơi.' });
       return;
     }
-    res.json({ ok: true, data: profile });
+    res.json({ ok: true, data: attachAdminFlag(profile) });
   } catch (err) {
     console.error('[Users] /:userId/profile error:', err);
     res.status(500).json({ ok: false, error: 'Lỗi tải thông tin hồ sơ.' });
@@ -52,7 +53,7 @@ userRouter.patch('/:userId/profile', async (req, res) => {
       res.status(404).json({ ok: false, error: 'Không tìm thấy người chơi.' });
       return;
     }
-    res.json({ ok: true, data: updated });
+    res.json({ ok: true, data: attachAdminFlag(updated) });
   } catch (err) {
     console.error('[Users] PATCH /:userId/profile error:', err);
     res.status(500).json({ ok: false, error: 'Không thể cập nhật hồ sơ.' });

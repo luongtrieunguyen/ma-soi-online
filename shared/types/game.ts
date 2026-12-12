@@ -82,6 +82,7 @@ export interface PublicRoomSummary {
   currentPlayers: number;
   maxPlayers: number;
   spectatorCount?: number;
+  isSandbox?: boolean;
   phase: GamePhase;
   roleCounts: Record<string, number>;
   roleRules: Record<string, boolean | string>;
@@ -95,6 +96,7 @@ export interface RoomPlayerView {
   isHost: boolean;
   isSpectatorModerator: boolean;
   isSpectator?: boolean;
+  isBot?: boolean;
   isAlive: boolean;
   isConnected: boolean;
   isMicOn: boolean;
@@ -168,6 +170,17 @@ export interface GameOverSummary {
   revealedRoles: Record<string, string>;
 }
 
+export interface SandboxNpcSummary {
+  userId: string;
+  displayName: string;
+  seatNumber: number;
+  roleId: string | null;
+  isAlive: boolean;
+  hasNightActionNow: boolean;
+  nightActionDone: boolean;
+  votedForUserId: string | null;
+}
+
 export interface SanitizedRoomState {
   roomId: string;
   settings: RoomSettings;
@@ -197,4 +210,8 @@ export interface SanitizedRoomState {
   viewableChatChannels?: ChatChannelType[];
   moderatorTracker?: ModeratorNightTrackerItem[];
   gameOverSummary?: GameOverSummary;
+  isSandbox?: boolean;
+  sandboxViewingNpcId?: string | null;
+  sandboxPerspectiveState?: SanitizedRoomState | null;
+  sandboxNpcs?: SandboxNpcSummary[];
 }

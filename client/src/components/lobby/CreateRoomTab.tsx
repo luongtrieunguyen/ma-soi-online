@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { CheckCircle2, Sparkles, Users } from 'lucide-react';
 import { createDefaultRoomSettings, type RoomSettings } from '@shared/index';
-import { RoleDeckConfigurator } from '../components/RoleDeckConfigurator';
+import { RoleDeckConfigurator } from '../roles/RoleDeckConfigurator';
 
 interface CreateRoomTabProps {
   onCreateRoom: (settings: RoomSettings) => void;

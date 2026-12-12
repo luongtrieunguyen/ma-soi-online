@@ -1,11 +1,26 @@
 import type { DefaultEventsMap, Server, Socket } from 'socket.io';
 import type { ClientToServerEvents, ServerToClientEvents } from '../../../shared/index';
 import { getVisibleChatHistoryForPlayer, handleSendChat } from '../chat/chatManager';
+import { env } from '../config/env';
 import { getDatabaseRepository } from '../db/index';
 import { gameEngine } from '../engine/gameEngine';
 import { roomManager } from '../rooms/roomManager';
 import { serializeRoomForUser } from '../rooms/roomSerializer';
+import type { InternalRoomState } from '../rooms/types';
 import { voiceController } from '../voice/voiceController';
+
+function resolveSandboxActorUserId(room: InternalRoomState, socketUserId: string): string {
+  if (
+    room.isSandbox &&
+    room.sandboxViewingNpcId &&
+    room.players.get(socketUserId)?.isHost &&
+    env.isAdminUsername(socketUserId) &&
+    room.players.has(room.sandboxViewingNpcId)
+  ) {
+    return room.sandboxViewingNpcId;
+  }
+  return socketUserId;
+}
 
 export interface AppSocketData {
   userId?: string;
@@ -50,7 +65,15 @@ export function registerSocketHandlers(io: AppSocketServer): void {
           return;
         }
 
-        const result = roomManager.createRoom(user, socket.id, payload.settings);
+        const wantSandbox = Boolean(payload.isSandbox);
+        if (wantSandbox && !env.isAdminUsername(user.id)) {
+          cb({ ok: false, error: 'Chỉ tài khoản Admin mới được tạo Phòng Ảo Sandbox.' });
+          return;
+        }
+
+        const result = roomManager.createRoom(user, socket.id, payload.settings, {
+          isSandbox: wantSandbox,
+        });
         if (!result.ok) {
           cb({ ok: false, error: result.error });
           return;
@@ -139,7 +162,67 @@ export function registerSocketHandlers(io: AppSocketServer): void {
         cb({ ok: false, error: 'Phiên socket chưa xác thực người dùng.' });
         return;
       }
+      gameEngine.clearRoomScratch(payload.roomId);
       const result = roomManager.resetRoomToLobby(payload.roomId, userId);
+      cb(result.ok ? { ok: true } : { ok: false, error: result.error });
+    });
+
+    socket.on('sandbox:set_perspective', (payload, cb) => {
+      const userId = socket.data.userId;
+      if (!userId || !env.isAdminUsername(userId)) {
+        cb({ ok: false, error: 'Không có quyền Admin Sandbox.' });
+        return;
+      }
+      const room = roomManager.getRoom(payload.roomId);
+      if (!room || !room.isSandbox) {
+        cb({ ok: false, error: 'Phòng Ảo Sandbox không tồn tại.' });
+        return;
+      }
+      const actor = room.players.get(userId);
+      if (!actor || !actor.isHost) {
+        cb({ ok: false, error: 'Chỉ Admin Chủ phòng mới được chuyển góc nhìn.' });
+        return;
+      }
+      if (payload.npcUserId !== null) {
+        const npc = room.players.get(payload.npcUserId);
+        if (!npc || !npc.isBot) {
+          cb({ ok: false, error: 'NPC không hợp lệ.' });
+          return;
+        }
+      }
+      room.sandboxViewingNpcId = payload.npcUserId;
+      roomManager.broadcastRoomState(room);
+      cb({ ok: true });
+    });
+
+    socket.on('sandbox:quick_vote', (payload, cb) => {
+      const userId = socket.data.userId;
+      if (!userId || !env.isAdminUsername(userId)) {
+        cb({ ok: false, error: 'Không có quyền Admin Sandbox.' });
+        return;
+      }
+      const room = roomManager.getRoom(payload.roomId);
+      if (!room || !room.isSandbox) {
+        cb({ ok: false, error: 'Phòng Ảo Sandbox không tồn tại.' });
+        return;
+      }
+      const result = gameEngine.sandboxQuickVote(room, userId, payload.targetUserId);
+      cb(result.ok ? { ok: true } : { ok: false, error: result.error });
+    });
+
+    socket.on('sandbox:reset_match', (payload, cb) => {
+      const userId = socket.data.userId;
+      if (!userId || !env.isAdminUsername(userId)) {
+        cb({ ok: false, error: 'Không có quyền Admin Sandbox.' });
+        return;
+      }
+      const room = roomManager.getRoom(payload.roomId);
+      if (!room || !room.isSandbox) {
+        cb({ ok: false, error: 'Phòng Ảo Sandbox không tồn tại.' });
+        return;
+      }
+      gameEngine.clearRoomScratch(room.roomId);
+      const result = roomManager.resetRoomToLobby(room.roomId, userId);
       cb(result.ok ? { ok: true } : { ok: false, error: result.error });
     });
 
@@ -184,7 +267,8 @@ export function registerSocketHandlers(io: AppSocketServer): void {
         cb({ ok: false, error: 'Phòng không tồn tại.' });
         return;
       }
-      const result = gameEngine.submitNightAction(room, userId, payload);
+      const effectiveUserId = resolveSandboxActorUserId(room, userId);
+      const result = gameEngine.submitNightAction(room, effectiveUserId, payload);
       cb(result.ok ? { ok: true } : { ok: false, error: result.error });
     });
 
@@ -199,7 +283,8 @@ export function registerSocketHandlers(io: AppSocketServer): void {
         cb({ ok: false, error: 'Phòng không tồn tại.' });
         return;
       }
-      const result = gameEngine.submitDayAction(room, userId, payload.targetUserId);
+      const effectiveUserId = resolveSandboxActorUserId(room, userId);
+      const result = gameEngine.submitDayAction(room, effectiveUserId, payload.targetUserId);
       cb(result.ok ? { ok: true } : { ok: false, error: result.error });
     });
 
@@ -214,7 +299,8 @@ export function registerSocketHandlers(io: AppSocketServer): void {
         cb({ ok: false, error: 'Phòng không tồn tại.' });
         return;
       }
-      const result = gameEngine.submitDayVote(room, userId, payload.targetUserId);
+      const effectiveUserId = resolveSandboxActorUserId(room, userId);
+      const result = gameEngine.submitDayVote(room, effectiveUserId, payload.targetUserId);
       cb(result.ok ? { ok: true } : { ok: false, error: result.error });
     });
 
@@ -229,7 +315,8 @@ export function registerSocketHandlers(io: AppSocketServer): void {
         cb({ ok: false, error: 'Phòng không tồn tại.' });
         return;
       }
-      const result = gameEngine.toggleAgreeSkipSpeaking(room, userId);
+      const effectiveUserId = resolveSandboxActorUserId(room, userId);
+      const result = gameEngine.toggleAgreeSkipSpeaking(room, effectiveUserId);
       cb(result.ok ? { ok: true } : { ok: false, error: result.error });
     });
 
@@ -245,9 +332,10 @@ export function registerSocketHandlers(io: AppSocketServer): void {
         return;
       }
 
+      const effectiveUserId = resolveSandboxActorUserId(room, userId);
       const result = handleSendChat(io, {
         room,
-        senderUserId: userId,
+        senderUserId: effectiveUserId,
         channel: payload.channel,
         content: payload.content,
         ...(payload.targetUserId ? { targetUserId: payload.targetUserId } : {}),

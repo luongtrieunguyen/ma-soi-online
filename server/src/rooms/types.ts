@@ -18,6 +18,7 @@ export interface InternalPlayerState {
   isHost: boolean;
   isSpectatorModerator: boolean;
   isSpectator: boolean;
+  isBot?: boolean;
   isAlive: boolean;
   isConnected: boolean;
   disconnectTimer: NodeJS.Timeout | null;
@@ -106,6 +107,10 @@ export interface InternalRoomState {
 
   /** Người chết trong đêm vừa qua (để client hiện hiệu ứng thông báo lúc trời sáng) */
   recentDeathUserIds: string[];
+
+  /** Chế độ Phòng Ảo Sandbox của Admin */
+  isSandbox?: boolean;
+  sandboxViewingNpcId?: string | null;
 
   gameOverSummary: GameOverSummary | null;
   createdAt: number;

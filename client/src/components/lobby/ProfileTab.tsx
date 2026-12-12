@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Award, History, RefreshCw, Save, Trophy, User } from 'lucide-react';
 import type { UserProfile, UserProfileWithHistory } from '@shared/index';
-import { fetchUserProfile, updateUserProfile } from '../services/api';
-import { getAvatarGradient, getFactionWinLabel, getRoleName } from '../utils/roleHelpers';
+import { fetchUserProfile, updateUserProfile } from '../../services/api';
+import { getAvatarGradient, getFactionWinLabel, getRoleName } from '../../utils/roleHelpers';
 
 interface ProfileTabProps {
   user: UserProfile;

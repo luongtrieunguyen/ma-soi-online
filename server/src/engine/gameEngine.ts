@@ -1009,6 +1009,47 @@ export class GameEngine {
       return;
     }
 
+    this.applyLynchResolution(room, lynchedUserId);
+  }
+
+  public sandboxQuickVote(
+    room: InternalRoomState,
+    actorUserId: string,
+    targetUserId: string | null,
+  ): { ok: true } | { ok: false; error: string } {
+    if (!room.isSandbox) {
+      return { ok: false, error: 'Chỉ dùng được trong Phòng Ảo Sandbox.' };
+    }
+    const actor = room.players.get(actorUserId);
+    if (!actor || !actor.isHost) {
+      return { ok: false, error: 'Chỉ Admin Quản trò mới được thao tác vote nhanh.' };
+    }
+    if (room.phase !== 'DAY_VOTING') {
+      return { ok: false, error: 'Chỉ dùng được trong pha Bỏ phiếu ban ngày.' };
+    }
+
+    if (targetUserId === null) {
+      room.systemAnnouncements.push('⚖️ Admin đã bỏ qua lượt bỏ phiếu hôm nay (không treo cổ ai).');
+      const win = checkWinCondition(room);
+      if (win.hasWinner) {
+        this.finishGame(room, win);
+      } else {
+        this.startNextNight(room);
+      }
+      return { ok: true };
+    }
+
+    const target = room.players.get(targetUserId);
+    if (!target || !target.isAlive || target.isSpectatorModerator || target.isSpectator) {
+      return { ok: false, error: 'Mục tiêu treo cổ không hợp lệ.' };
+    }
+
+    room.systemAnnouncements.push(`⚡ Admin quyết định treo cổ nhanh ${target.displayName}!`);
+    this.applyLynchResolution(room, targetUserId);
+    return { ok: true };
+  }
+
+  private applyLynchResolution(room: InternalRoomState, lynchedUserId: string): void {
     // Bảo vệ bởi Hoa Bé Con (Flower Child)
     if (room.lynchProtectedUserId === lynchedUserId) {
       const saved = room.players.get(lynchedUserId);
@@ -1096,21 +1137,24 @@ export class GameEngine {
     room.gameOverSummary = summary;
     room.systemAnnouncements.push(`🏆 KẾT THÚC TRẬN ĐẤU: ${winResult.reason}`);
 
-    const host = Array.from(room.players.values()).find((p) => p.isHost);
-    void getDatabaseRepository()
-      .recordMatchResult({
-        roomName: room.settings.roomName,
-        hostUserId: host?.userId ?? null,
-        hostMode: room.settings.hostMode,
-        playerCount: matchPlayersPayload.length,
-        winningFaction: winResult.winningFaction,
-        startedAt: room.startedAt ?? new Date().toISOString(),
-        endedAt: new Date().toISOString(),
-        players: matchPlayersPayload,
-      })
-      .catch((err) => {
-        console.error('[Engine] Failed saving match result:', err);
-      });
+    // Phòng Ảo Sandbox không lưu lịch sử trận & điểm vào database thật
+    if (!room.isSandbox) {
+      const host = Array.from(room.players.values()).find((p) => p.isHost);
+      void getDatabaseRepository()
+        .recordMatchResult({
+          roomName: room.settings.roomName,
+          hostUserId: host?.userId ?? null,
+          hostMode: room.settings.hostMode,
+          playerCount: matchPlayersPayload.length,
+          winningFaction: winResult.winningFaction,
+          startedAt: room.startedAt ?? new Date().toISOString(),
+          endedAt: new Date().toISOString(),
+          players: matchPlayersPayload,
+        })
+        .catch((err) => {
+          console.error('[Engine] Failed saving match result:', err);
+        });
+    }
 
     this.transitionToPhase(
       room,

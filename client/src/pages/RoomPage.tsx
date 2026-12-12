@@ -6,7 +6,8 @@ import type {
   RoomSettings,
   SanitizedRoomState,
 } from '@shared/index';
-import { RoleDetailModal } from '../components/RoleDetailModal';
+import { RoleDetailModal } from '../components/roles/RoleDetailModal';
+import { SandboxControlPanel } from '../components/admin/SandboxControlPanel';
 import { PhaseTransitionOverlay } from '../components/animations/PhaseTransitionOverlay';
 import { SoundToggle } from '../components/animations/SoundToggle';
 import { CommunicationPanel } from '../components/room/CommunicationPanel';
@@ -22,6 +23,7 @@ interface RoomPageProps {
   roomState: SanitizedRoomState;
   messages: ChatMessage[];
   roomError: string | null;
+  reconnecting?: boolean;
   onStartGame: () => void;
   onLeaveRoom: () => void;
   onKickPlayer: (targetUserId: string) => void;
@@ -41,6 +43,9 @@ interface RoomPageProps {
   onModAdvancePhase: (targetPhase?: GamePhase) => void;
   onPlayAgain: () => void;
   onSendChat: (channel: ChatChannelType, content: string, targetUserId?: string) => void;
+  onSandboxSetPerspective: (npcUserId: string | null) => void;
+  onSandboxQuickVote: (targetUserId: string | null) => void;
+  onSandboxResetMatch: () => void;
 }
 
 export function RoomPage({
@@ -48,6 +53,7 @@ export function RoomPage({
   roomState,
   messages,
   roomError,
+  reconnecting = false,
   onStartGame,
   onLeaveRoom,
   onKickPlayer,
@@ -60,6 +66,9 @@ export function RoomPage({
   onModAdvancePhase,
   onPlayAgain,
   onSendChat,
+  onSandboxSetPerspective,
+  onSandboxQuickVote,
+  onSandboxResetMatch,
 }: RoomPageProps) {
   const [roleModalOpen, setRoleModalOpen] = useState(false);
   const [editModalState, setEditModalState] = useState<{
@@ -76,20 +85,24 @@ export function RoomPage({
     (p) => !p.isSpectatorModerator && !p.isSpectator,
   ).length;
   const isDay = isDayPhaseClient(roomState.phase);
+  const effectiveState =
+    roomState.isSandbox && roomState.sandboxPerspectiveState
+      ? roomState.sandboxPerspectiveState
+      : roomState;
 
   // Khi người chơi cần thao tác (hành động đêm / bỏ phiếu), đưa bảng thao tác lên trên
   // danh sách người chơi và cuộn tới đó — không phải lướt lên lướt xuống tìm nút.
   const needsAction =
-    (Boolean(roomState.nightPrompt) && !roomState.nightPrompt?.alreadySubmitted) ||
-    (roomState.phase === 'DAY_VOTING' &&
-      roomState.myIsAlive &&
-      !roomState.myIsModerator &&
-      !roomState.myIsSpectator);
+    (Boolean(effectiveState.nightPrompt) && !effectiveState.nightPrompt?.alreadySubmitted) ||
+    (effectiveState.phase === 'DAY_VOTING' &&
+      effectiveState.myIsAlive &&
+      !effectiveState.myIsModerator &&
+      !effectiveState.myIsSpectator);
   const mainColumnRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!needsAction) return;
     mainColumnRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, [needsAction, roomState.phase]);
+  }, [needsAction, effectiveState.phase, effectiveState.myUserId]);
 
   const playerGrid = (
     <PlayerGrid roomState={roomState} onForceMute={onForceMute} onKickPlayer={onKickPlayer} />
@@ -112,6 +125,12 @@ export function RoomPage({
           onOpenSettingsModal={(tab) => setEditModalState({ open: true, tab })}
         />
 
+        {reconnecting && (
+          <div className="rounded-xl border border-amber-400/40 bg-amber-500/15 px-4 py-2.5 text-xs font-medium text-amber-300">
+            🔄 Mạng đang chập chờn — hệ thống đang giữ chỗ và tự động kết nối lại phòng cho bạn...
+          </div>
+        )}
+
         {roomError && (
           <div
             className={`rounded-xl border px-4 py-2.5 text-xs ${
@@ -124,11 +143,21 @@ export function RoomPage({
           </div>
         )}
 
+        {roomState.isSandbox && (
+          <SandboxControlPanel
+            roomState={roomState}
+            onSetPerspective={onSandboxSetPerspective}
+            onQuickVote={onSandboxQuickVote}
+            onResetMatch={onSandboxResetMatch}
+            onOpenEditRoles={() => setEditModalState({ open: true, tab: 'roles' })}
+          />
+        )}
+
         <div className="grid gap-4 lg:grid-cols-12">
           <div ref={mainColumnRef} className="scroll-mt-4 space-y-4 lg:col-span-8">
             {!needsAction && playerGrid}
             <GameActionCenter
-              roomState={roomState}
+              roomState={effectiveState}
               onNightAction={onNightAction}
               onDayAction={onDayAction}
               onVote={onVote}
@@ -143,7 +172,7 @@ export function RoomPage({
 
           <div className="lg:col-span-4">
             <CommunicationPanel
-              roomState={roomState}
+              roomState={effectiveState}
               messages={messages}
               onSendChat={onSendChat}
               isMicOn={voice.isMicOn}
@@ -164,7 +193,7 @@ export function RoomPage({
       </div>
 
       {/* Hiệu ứng chuyển pha: phát bài, trời tối, trời sáng, người chết, thảo luận/bỏ phiếu */}
-      <PhaseTransitionOverlay roomState={roomState} />
+      <PhaseTransitionOverlay roomState={effectiveState} />
       <SoundToggle />
 
       <RoleDetailModal

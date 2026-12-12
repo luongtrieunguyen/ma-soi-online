@@ -31,6 +31,7 @@ export interface UserProfile {
   gamesWon: number;
   createdAt: string;
   lastSeenAt: string;
+  isAdmin?: boolean;
 }
 
 export interface MatchHistoryItem {
@@ -60,4 +61,10 @@ export type RegisterRequest = AuthCredentialsRequest;
 
 export interface LoginResponse {
   user: UserProfile;
+  sessionToken?: string;
+}
+
+export interface SessionRestoreResponse {
+  user: UserProfile;
+  activeRoomId: string | null;
 }
