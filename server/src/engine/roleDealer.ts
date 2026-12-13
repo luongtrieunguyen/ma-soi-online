@@ -83,6 +83,7 @@ export function assignRoleToPlayer(
   player.nightActionDone = false;
   player.nightSelectedTargets = [];
   player.nightActionMode = null;
+  player.loneWolfHuntTargetId = null;
   player.dayActionUsedToday = false;
   player.roleCharges = { ...(INITIAL_ROLE_CHARGES[roleId] ?? {}) };
   player.witchHealAvailable = roleId === 'witch';

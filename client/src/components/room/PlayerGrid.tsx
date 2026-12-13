@@ -33,6 +33,7 @@ interface PlayerGridProps {
   selectionDisabled?: boolean;
   selectionBadge?: string;
   selectionTone?: CardSelectionTone;
+  selectionBadgesByUserId?: Record<string, string>;
   onSelectTarget?: (targetUserId: string) => void;
 }
 
@@ -50,6 +51,7 @@ export function PlayerGrid({
   selectionDisabled = false,
   selectionBadge = '✓ Đã chọn',
   selectionTone = 'indigo',
+  selectionBadgesByUserId,
   onSelectTarget,
 }: PlayerGridProps) {
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -81,8 +83,8 @@ export function PlayerGrid({
       ? 'border-indigo-500 bg-indigo-50 ring-2 ring-indigo-500/60 shadow-md shadow-indigo-500/15'
       : 'border-indigo-400 bg-indigo-500/20 ring-2 ring-indigo-400/70 shadow-lg shadow-indigo-500/20',
     red: isDay
-      ? 'border-rose-500 bg-rose-50 ring-2 ring-rose-500/60 shadow-md shadow-rose-500/15'
-      : 'border-red-400 bg-red-500/20 ring-2 ring-red-400/75 shadow-lg shadow-red-500/20',
+      ? 'border-2 border-rose-600 bg-rose-50 ring-2 ring-rose-500/80 shadow-md shadow-rose-500/20'
+      : 'border-2 border-red-500 bg-red-500/25 ring-2 ring-red-500/85 shadow-lg shadow-red-500/30',
     amber: isDay
       ? 'border-amber-500 bg-amber-50 ring-2 ring-amber-500/65 shadow-md shadow-amber-500/15'
       : 'border-amber-400 bg-amber-500/20 ring-2 ring-amber-400/70 shadow-lg shadow-amber-500/20',
@@ -161,7 +163,7 @@ export function PlayerGrid({
           <span
             className={`absolute -top-2.5 right-3 rounded-full px-2.5 py-0.5 text-[10px] font-bold shadow ${badgeToneClass[selectionTone]}`}
           >
-            {selectionBadge}
+            {selectionBadgesByUserId?.[player.userId] ?? selectionBadge}
           </span>
         )}
         <div className="flex items-start justify-between gap-2">

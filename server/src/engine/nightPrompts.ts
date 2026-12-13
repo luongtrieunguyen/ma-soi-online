@@ -122,7 +122,7 @@ export function buildNightPromptForPlayer(
   }
 
   const alivePlayers = Array.from(room.players.values()).filter(
-    (p) => !p.isSpectatorModerator && p.isAlive,
+    (p) => !p.isSpectatorModerator && !p.isSpectator && p.isAlive,
   );
   const otherAliveIds = alivePlayers
     .filter((p) => p.userId !== player.userId)

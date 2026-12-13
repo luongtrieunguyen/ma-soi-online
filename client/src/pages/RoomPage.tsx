@@ -138,6 +138,7 @@ export function RoomPage({
   let selectedTargetIds: string[] = [];
   let selectionBadge = '✓ Đã chọn';
   let selectionTone: CardSelectionTone = 'indigo';
+  let selectionBadgesByUserId: Record<string, string> | undefined;
   let onSelectTarget: ((targetUserId: string) => void) | undefined;
 
   if (isDayTargetArmed && effectiveState.dayPrompt) {
@@ -205,6 +206,10 @@ export function RoomPage({
         selectedTargetIds = [biteId, huntId].filter((id): id is string => Boolean(id));
         selectionTone = 'red';
         selectionBadge = '🐺 Đã chọn';
+        selectionBadgesByUserId = {
+          ...(biteId ? { [biteId]: '🐺 Cắn cùng bầy' } : {}),
+          ...(huntId ? { [huntId]: '🩸 Săn đồng bọn' } : {}),
+        };
 
         onSelectTarget = (targetId) => {
           let nextBite: string | null = biteId;
@@ -299,6 +304,7 @@ export function RoomPage({
       selectionDisabled={Boolean(effectiveState.actionLocked)}
       selectionBadge={selectionBadge}
       selectionTone={selectionTone}
+      selectionBadgesByUserId={selectionBadgesByUserId}
       onSelectTarget={onSelectTarget}
     />
   );
