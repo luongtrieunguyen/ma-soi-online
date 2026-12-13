@@ -3,12 +3,12 @@ import { MessagesSquare, Vote } from 'lucide-react';
 
 interface PhaseBannerProps {
   kind: 'speaking' | 'voting';
-  durationSec: number;
+  durationSec?: number;
   reduceMotion: boolean;
 }
 
 /** Banner thả xuống từ trên: "Bắt đầu thảo luận" / "Bắt đầu bỏ phiếu" (không chặn thao tác) */
-export function PhaseBanner({ kind, durationSec, reduceMotion }: PhaseBannerProps) {
+export function PhaseBanner({ kind, reduceMotion }: PhaseBannerProps) {
   const isVote = kind === 'voting';
   return (
     <motion.div

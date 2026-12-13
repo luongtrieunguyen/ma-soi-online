@@ -21,7 +21,7 @@ export const FACTION_GROUPS: FactionGroupMeta[] = [
   },
   {
     id: 'solo',
-    title: '🎭 Phe Solo',
+    title: '🎭 Phe Độc Lập',
     badge: 'Độc lập',
     description: 'Hoạt động riêng lẻ với điều kiện chiến thắng cá nhân.',
     accentColor: '#a855f7',
@@ -107,7 +107,7 @@ export function calculateDeckBalanceScore(roleCounts: Record<string, number>): D
       isBalanced: false,
       tone: 'villager_favored',
       label: `Lệch Phe Dân (${formattedScore})`,
-      warningText: `Tổng điểm cân bằng đang là ${formattedScore} (vượt +${BALANCE_TOLERANCE}). Bộ bài hiện lợi thế lớn cho Phe Dân — hãy thêm Sói/Solo hoặc bớt vai trò thiện mạnh.`,
+      warningText: `Tổng điểm cân bằng đang là ${formattedScore}. Bộ bài hiện lợi thế lớn cho Phe Dân.`,
     };
   }
 
@@ -115,8 +115,8 @@ export function calculateDeckBalanceScore(roleCounts: Record<string, number>): D
     score,
     isBalanced: false,
     tone: 'wolf_favored',
-    label: `Lệch Phe Ác/Solo (${formattedScore})`,
-    warningText: `Tổng điểm cân bằng đang là ${formattedScore} (dưới -${BALANCE_TOLERANCE}). Bộ bài hiện quá bất lợi cho Phe Dân — hãy bớt Sói/Solo hoặc thêm vai trò hỗ trợ Phe Dân.`,
+    label: `Lệch Phe Ác (${formattedScore})`,
+    warningText: `Tổng điểm cân bằng đang là ${formattedScore}. Bộ bài hiện quá bất lợi cho Phe Dân.`,
   };
 }
 

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Skull } from 'lucide-react';
-import { PHASE_ANIMATION_MS, ROLE_MAP, type SanitizedRoomState } from '@shared/index';
+import { ROLE_MAP, type SanitizedRoomState } from '@shared/index';
 import { playSound } from '../../utils/sound';
 
 interface DaybreakSceneProps {
@@ -49,8 +49,6 @@ export function DaybreakScene({ roomState, reduceMotion }: DaybreakSceneProps) {
   const dead = (roomState.recentDeathUserIds ?? [])
     .map((id) => roomState.players.find((p) => p.userId === id))
     .filter((p): p is NonNullable<typeof p> => Boolean(p));
-
-  const deathListSec = Math.round((PHASE_ANIMATION_MS.morningReveal - SUNRISE_MS) / 1000);
 
   return (
     <motion.div
