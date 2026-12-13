@@ -3,6 +3,7 @@ import { isWolfPackMember } from '../rooms/roomSerializer';
 import type { InternalPlayerState, InternalRoomState } from '../rooms/types';
 import type { DeathEventInput } from './deathResolver';
 import { assignRoleToPlayer } from './roleDealer';
+import { isPlayerInThirdPartyLovers } from './winChecker';
 
 export interface NightMainEffectsResult {
   protectedUserIds: Set<string>;
@@ -41,7 +42,8 @@ function getSeerVerdict(target: InternalPlayerState): SeerVerdict {
   return 'villager';
 }
 
-function getWinConditionGroup(player: InternalPlayerState): string {
+function getWinConditionGroup(room: InternalRoomState, player: InternalPlayerState): string {
+  if (isPlayerInThirdPartyLovers(room, player)) return 'LOVERS';
   if (player.isZombie || player.roleId === 'zombie') return 'ZOMBIE';
   if (player.isCultMember || player.roleId === 'cult_leader') return 'CULT';
   if (player.isBanditAccomplice || player.roleId === 'bandit') return 'BANDIT';
@@ -187,7 +189,7 @@ export function resolveNightMainEffects(room: InternalRoomState): NightMainEffec
       const t1 = room.players.get(p.nightSelectedTargets[0]!);
       const t2 = room.players.get(p.nightSelectedTargets[1]!);
       if (t1 && t2) {
-        const same = getWinConditionGroup(t1) === getWinConditionGroup(t2);
+        const same = getWinConditionGroup(room, t1) === getWinConditionGroup(room, t2);
         p.privateNotices.push(
           `🔍 Đêm ${room.dayNumber}: ${t1.displayName} và ${t2.displayName} ${
             same ? 'CÙNG PHE' : 'KHÁC PHE'

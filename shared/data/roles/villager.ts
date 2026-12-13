@@ -92,7 +92,7 @@ export const VILLAGER_ROLES: RoleDefinition[] = [
     baseWinFaction: 'VILLAGER',
     shortDesc: 'Đêm đầu tiên ghép đôi 2 người thành Cặp Đôi.',
     detailedDesc:
-      'Thức dậy vào Đêm 1 để chọn 2 người chơi trở thành Cặp Đôi (Lovers). Nếu 1 người chết, người kia cũng chết theo. Nếu 2 người thuộc 2 phe đối lập, họ tạo thành Phe Cặp Đôi độc lập.',
+      'Thức dậy vào Đêm 1 để chọn 2 người chơi trở thành Cặp Đôi (Lovers). Nếu 1 người chết, người kia cũng chết theo. Tùy biến thể phòng, cặp đôi khác phe hoặc kể cả cùng phe sẽ tạo thành Phe Cặp Đôi độc lập và thắng khi là 2 người cuối cùng còn sống.',
     imagePath: '/images/roles/cupid.png',
     balanceScore: 0,
     implementationTier: 'core_wave_1',

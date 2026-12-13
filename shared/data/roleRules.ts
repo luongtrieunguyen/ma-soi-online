@@ -100,6 +100,15 @@ export const ROLE_RULE_FIELDS: RoleRuleField[] = [
     defaultValue: true,
   },
   {
+    key: 'cupid_same_faction_third_party',
+    roleId: 'cupid',
+    label: 'Tạo phe độc lập kể cả khi cùng phe',
+    description:
+      'Nếu 2 người cùng phe được ghép đôi, họ vẫn tách thành phe Độc Lập riêng và thắng khi là 2 người cuối cùng còn lại trên sân (ván đấu tiếp diễn kể cả khi Sói đông hơn nếu họ chưa chết).',
+    type: 'boolean',
+    defaultValue: true,
+  },
+  {
     key: 'elder_lynch_lose_skills',
     roleId: 'elder',
     label: 'Treo cổ Già Làng làm Dân mất skill',

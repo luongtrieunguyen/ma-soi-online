@@ -18,7 +18,11 @@ import { resolveDeaths, type DeathEventInput } from './deathResolver';
 import { buildNightPromptForPlayer } from './nightPrompts';
 import { computePendingNightVictimIds, resolveNightMainEffects } from './nightResolver';
 import { assignRoleToPlayer, dealRolesToPlayers } from './roleDealer';
-import { checkWinCondition, type WinCheckResult } from './winChecker';
+import {
+  checkWinCondition,
+  isThirdPartyLoversCouple,
+  type WinCheckResult,
+} from './winChecker';
 
 interface WitchPendingDecision {
   healVictim: boolean;
@@ -773,6 +777,31 @@ export class GameEngine {
           assignRoleToPlayer(player, targetRole);
         }
         player.nightSelectedTargets = [];
+      }
+    }
+
+    // Gửi thông báo mật cho Cặp Đôi sau khi tất cả vai trò setup (kể cả Tráo bài / Bán Sói) đã hoàn tất
+    const notifiedLovers = new Set<string>();
+    for (const p of room.players.values()) {
+      if (!p.loverPartnerUserId || notifiedLovers.has(p.userId)) continue;
+      const partner = room.players.get(p.loverPartnerUserId);
+      if (!partner) continue;
+      notifiedLovers.add(p.userId);
+      notifiedLovers.add(partner.userId);
+      if (isThirdPartyLoversCouple(room, p, partner)) {
+        p.privateNotices.push(
+          `💘 Bạn đã ghép đôi với ${partner.displayName} thành Phe Cặp Đôi Độc Lập! Hai bạn thắng khi là 2 người cuối cùng còn sống.`,
+        );
+        partner.privateNotices.push(
+          `💘 Bạn đã ghép đôi với ${p.displayName} thành Phe Cặp Đôi Độc Lập! Hai bạn thắng khi là 2 người cuối cùng còn sống.`,
+        );
+      } else {
+        p.privateNotices.push(
+          `💘 Bạn đã ghép đôi với ${partner.displayName}. Nếu một người ngã xuống, người còn lại sẽ chết theo.`,
+        );
+        partner.privateNotices.push(
+          `💘 Bạn đã ghép đôi với ${p.displayName}. Nếu một người ngã xuống, người còn lại sẽ chết theo.`,
+        );
       }
     }
   }

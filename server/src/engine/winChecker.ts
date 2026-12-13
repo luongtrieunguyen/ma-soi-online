@@ -25,17 +25,28 @@ const SOLO_KILLER_ROLES = new Set([
   'pied_piper',
 ]);
 
-function isCrossFactionLoversCouple(
+export function isThirdPartyLoversCouple(
   room: InternalRoomState,
   p1: InternalPlayerState,
   p2: InternalPlayerState,
 ): boolean {
-  if (!room.settings.roleRules.cupid_cross_faction_third_party) return false;
-  return (
-    p1.loverPartnerUserId === p2.userId &&
-    p2.loverPartnerUserId === p1.userId &&
-    p1.effectiveFaction !== p2.effectiveFaction
-  );
+  if (p1.loverPartnerUserId !== p2.userId || p2.loverPartnerUserId !== p1.userId) {
+    return false;
+  }
+  if (p1.effectiveFaction !== p2.effectiveFaction) {
+    return Boolean(room.settings.roleRules.cupid_cross_faction_third_party);
+  }
+  return Boolean(room.settings.roleRules.cupid_same_faction_third_party);
+}
+
+export function isPlayerInThirdPartyLovers(
+  room: InternalRoomState,
+  player: InternalPlayerState,
+): boolean {
+  if (!player.loverPartnerUserId) return false;
+  const partner = room.players.get(player.loverPartnerUserId);
+  if (!partner) return false;
+  return isThirdPartyLoversCouple(room, player, partner);
 }
 
 export function checkWinCondition(
@@ -114,10 +125,10 @@ export function checkWinCondition(
     };
   }
 
-  // 4. Cặp Đôi khác phe sống sót cuối cùng
+  // 4. Cặp Đôi phe độc lập sống sót cuối cùng (2 người cuối cùng còn lại trên sân)
   if (alivePlayers.length === 2) {
     const [p1, p2] = alivePlayers;
-    if (p1 && p2 && isCrossFactionLoversCouple(room, p1, p2)) {
+    if (p1 && p2 && isThirdPartyLoversCouple(room, p1, p2)) {
       return {
         hasWinner: true,
         winningFaction: 'LOVERS',
@@ -148,6 +159,18 @@ export function checkWinCondition(
       reason: 'Không còn ai sống sót trên bàn chơi - Ván đấu hòa!',
       winnerUserIds: [],
     };
+  }
+
+  // Nếu còn Cặp Đôi phe độc lập đang sống (và tổng số người sống > 2), ván đấu phải tiếp diễn
+  // (kể cả khi phe Sói đã đông hơn hoặc các Sói đã bị tiêu diệt hết).
+  const hasAliveThirdPartyLovers = alivePlayers.some((p) => {
+    if (!p.loverPartnerUserId) return false;
+    const partner = room.players.get(p.loverPartnerUserId);
+    return Boolean(partner && partner.isAlive && isThirdPartyLoversCouple(room, p, partner));
+  });
+
+  if (hasAliveThirdPartyLovers) {
+    return { hasWinner: false };
   }
 
   // 7. So sánh Phe Sói vs Phe Dân & Thế lực Solo đang sống
@@ -185,7 +208,7 @@ export function checkWinCondition(
 
   if (aliveWolves.length === 0 && aliveSoloThreats.length === 0) {
     const villagerWinners = allPlayers
-      .filter((p) => p.effectiveFaction === 'VILLAGER')
+      .filter((p) => p.effectiveFaction === 'VILLAGER' && !isPlayerInThirdPartyLovers(room, p))
       .map((p) => p.userId);
     return {
       hasWinner: true,
@@ -201,7 +224,7 @@ export function checkWinCondition(
     aliveSoloThreats.length === 0
   ) {
     const wolfWinners = allPlayers
-      .filter((p) => p.effectiveFaction === 'WEREWOLF')
+      .filter((p) => p.effectiveFaction === 'WEREWOLF' && !isPlayerInThirdPartyLovers(room, p))
       .map((p) => p.userId);
     return {
       hasWinner: true,
