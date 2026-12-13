@@ -30,15 +30,33 @@ export function CreateRoomTab({ onCreateRoom, creating, error }: CreateRoomTabPr
         <div className="space-y-4 rounded-2xl border border-white/10 bg-slate-900/75 p-5">
           <h2 className="text-base font-bold text-white">1. Thiết lập chung</h2>
 
-          <div>
-            <label className="mb-1 block text-xs font-medium text-slate-400">Tên phòng</label>
-            <input
-              type="text"
-              maxLength={40}
-              value={settings.roomName}
-              onChange={(e) => setSettings((s) => ({ ...s, roomName: e.target.value }))}
-              className="w-full rounded-xl border border-white/15 bg-slate-950/70 px-3.5 py-2.5 text-sm text-white outline-none focus:border-indigo-400"
-            />
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="sm:col-span-2">
+              <label className="mb-1 block text-xs font-medium text-slate-400">Tên phòng</label>
+              <input
+                type="text"
+                maxLength={40}
+                value={settings.roomName}
+                onChange={(e) => setSettings((s) => ({ ...s, roomName: e.target.value }))}
+                className="w-full rounded-xl border border-white/15 bg-slate-950/70 px-3.5 py-2.5 text-sm text-white outline-none focus:border-indigo-400"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-400">
+                Khán giả tối đa (0–10)
+              </label>
+              <input
+                type="number"
+                min={0}
+                max={10}
+                value={settings.maxSpectators}
+                onChange={(e) => {
+                  const val = Math.min(10, Math.max(0, Math.floor(Number(e.target.value) || 0)));
+                  setSettings((s) => ({ ...s, maxSpectators: val }));
+                }}
+                className="w-full rounded-xl border border-white/15 bg-slate-950/70 px-3.5 py-2.5 text-sm text-white outline-none focus:border-indigo-400"
+              />
+            </div>
           </div>
 
           <div className="rounded-xl border border-white/10 bg-slate-950/60 p-3.5 space-y-2.5">

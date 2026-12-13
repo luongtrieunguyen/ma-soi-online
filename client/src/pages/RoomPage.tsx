@@ -25,10 +25,16 @@ interface RoomPageProps {
   roomState: SanitizedRoomState;
   messages: ChatMessage[];
   roomError: string | null;
+  seatNotice?: string | null;
   reconnecting?: boolean;
   onStartGame: () => void;
   onLeaveRoom: () => void;
   onKickPlayer: (targetUserId: string) => void;
+  onMoveToSpectator: (targetUserId: string) => void;
+  onInviteSpectatorToSeat: (targetUserId: string) => void;
+  onRespondSeatInvite: (accept: boolean) => void;
+  onRequestSeat: () => void;
+  onRespondSeatRequest: (targetUserId: string, accept: boolean) => void;
   onUpdateSettings: (patch: Partial<RoomSettings>) => void;
   onForceMute: (targetUserId: string) => void;
   onNightAction: (payload: {
@@ -56,10 +62,16 @@ export function RoomPage({
   roomState,
   messages,
   roomError,
+  seatNotice = null,
   reconnecting = false,
   onStartGame,
   onLeaveRoom,
   onKickPlayer,
+  onMoveToSpectator,
+  onInviteSpectatorToSeat,
+  onRespondSeatInvite,
+  onRequestSeat,
+  onRespondSeatRequest,
   onUpdateSettings,
   onForceMute,
   onNightAction,
@@ -245,6 +257,11 @@ export function RoomPage({
       roomState={effectiveState}
       onForceMute={onForceMute}
       onKickPlayer={onKickPlayer}
+      onMoveToSpectator={onMoveToSpectator}
+      onInviteSpectatorToSeat={onInviteSpectatorToSeat}
+      onRespondSeatInvite={onRespondSeatInvite}
+      onRequestSeat={onRequestSeat}
+      onRespondSeatRequest={onRespondSeatRequest}
       selectableTargetIds={selectableTargetIds}
       selectedTargetIds={selectedTargetIds}
       selectionDisabled={Boolean(effectiveState.actionLocked)}
@@ -286,6 +303,18 @@ export function RoomPage({
             }`}
           >
             {roomError}
+          </div>
+        )}
+
+        {seatNotice && (
+          <div
+            className={`rounded-xl border px-4 py-2.5 text-xs font-medium ${
+              isDay
+                ? 'border-indigo-300 bg-indigo-50 text-indigo-800'
+                : 'border-indigo-400/35 bg-indigo-500/15 text-indigo-200'
+            }`}
+          >
+            {seatNotice}
           </div>
         )}
 

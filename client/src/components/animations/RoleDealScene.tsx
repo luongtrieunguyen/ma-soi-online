@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, Eye, Shield } from 'lucide-react';
 import { ROLE_MAP, type SanitizedRoomState } from '@shared/index';
 import { RoleAvatar } from '../roles/RoleAvatar';
 import { getFactionMeta } from '../../utils/roleHelpers';
@@ -113,13 +113,27 @@ export function RoleDealScene({ roomState, reduceMotion, onClose }: RoleDealScen
                 <div className="relative flex-1">
                   {role ? (
                     <RoleAvatar roleId={role.id} size="fill" />
+                  ) : roomState.myIsModerator ? (
+                    <div className="flex h-full flex-col items-center justify-center bg-gradient-to-br from-amber-950/60 via-slate-900 to-slate-950 text-amber-300">
+                      <Shield className="h-20 w-20" />
+                    </div>
                   ) : (
-                    <div className="flex h-full items-center justify-center text-5xl">🎭</div>
+                    <div className="flex h-full flex-col items-center justify-center bg-gradient-to-br from-purple-950/60 via-slate-900 to-slate-950 text-purple-300">
+                      <Eye className="h-20 w-20" />
+                    </div>
                   )}
                 </div>
                 <div className="px-3 py-2 text-center" style={{ background: `${accent}26` }}>
-                  <p className="text-lg font-bold text-white">{role?.name ?? 'Quản trò / Khán giả'}</p>
-                  {faction && <p className="text-xs text-slate-300">{faction.title}</p>}
+                  <p className="text-lg font-bold text-white">
+                    {role?.name ?? (roomState.myIsModerator ? 'Quản Trò' : 'Khán Giả')}
+                  </p>
+                  {faction ? (
+                    <p className="text-xs text-slate-300">{faction.title}</p>
+                  ) : (
+                    <p className="text-xs text-slate-300">
+                      {roomState.myIsModerator ? 'Điều phối ván đấu' : 'Theo dõi trận đấu'}
+                    </p>
+                  )}
                 </div>
               </div>
             </motion.div>
@@ -168,8 +182,22 @@ export function RoleDealScene({ roomState, reduceMotion, onClose }: RoleDealScen
                   </p>
                 )}
               </>
+            ) : roomState.myIsModerator ? (
+              <>
+                <p className="text-xs uppercase tracking-widest text-amber-400">Vai trò của bạn</p>
+                <h2 className="mt-1 text-2xl font-bold text-amber-300">Quản Trò</h2>
+                <p className="mt-3 text-sm leading-relaxed text-slate-200">
+                  Bạn đang điều phối và quan sát toàn bộ diễn biến ván đấu. Chúc trận đấu thật kịch tính!
+                </p>
+              </>
             ) : (
-              <p className="text-sm">Bạn đang xem / quản trò ván này. Chúc ván chơi vui vẻ!</p>
+              <>
+                <p className="text-xs uppercase tracking-widest text-purple-400">Vai trò của bạn</p>
+                <h2 className="mt-1 text-2xl font-bold text-purple-300">Khán Giả</h2>
+                <p className="mt-3 text-sm leading-relaxed text-slate-200">
+                  Bạn đang theo dõi ván đấu với vai trò Khán Giả. Bạn có thể xem Chat Chung và trò chuyện cùng mọi người ở kênh Người Chết.
+                </p>
+              </>
             )}
 
             <button

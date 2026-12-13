@@ -59,7 +59,7 @@ export const ROLE_RULE_FIELDS: RoleRuleField[] = [
     roleId: 'witch',
     label: 'Bảo vệ / cứu chung 1 người',
     description:
-      'Mặc định bỏ chọn: nếu Bảo Vệ (hoặc chức năng tương tự) bảo vệ đúng người khiến họ không chết, pha Phù Thủy sẽ không hiện người này chết nữa. Bật nếu muốn Phù Thủy vẫn thấy và có thể cứu trùng.',
+      'Nếu Bảo Vệ (hoặc chức năng tương tự) bảo vệ đúng người khiến họ không chết, pha Phù Thủy sẽ không hiện người này chết nữa. Bật nếu muốn Phù Thủy vẫn thấy và có thể cứu trùng.',
     type: 'boolean',
     defaultValue: false,
   },
@@ -141,6 +141,7 @@ export function createDefaultRoomSettings(): RoomSettings {
   return {
     roomName: 'Làng Ma Sói Mới',
     maxPlayers: 8,
+    maxSpectators: 5,
     hostMode: 'AUTO_PLAY',
     micUnlimited: false,
     micDurationSec: 30,

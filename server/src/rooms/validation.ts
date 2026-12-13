@@ -29,6 +29,7 @@ export function validateAndNormalizeRoomSettings(input: Partial<RoomSettings>): 
   }
 
   const maxPlayers = clampNumber(input.maxPlayers, 4, 24, 8);
+  const maxSpectators = clampNumber(input.maxSpectators, 0, 10, 5);
   const hostMode = input.hostMode === 'MANUAL_MODERATOR' ? 'MANUAL_MODERATOR' : 'AUTO_PLAY';
   const micUnlimited = Boolean(input.micUnlimited);
 
@@ -68,6 +69,7 @@ export function validateAndNormalizeRoomSettings(input: Partial<RoomSettings>): 
   const normalizedSettings: RoomSettings = {
     roomName,
     maxPlayers,
+    maxSpectators,
     hostMode,
     micUnlimited,
     micDurationSec: clampNumber(input.micDurationSec, 5, 300, 30),

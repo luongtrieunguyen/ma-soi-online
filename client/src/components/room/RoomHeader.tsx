@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BookOpen, Clock, LogOut, Mic, Moon, Play, Sliders, Sun } from 'lucide-react';
+import { BookOpen, Check, Clock, Copy, LogOut, Mic, Moon, Play, Sliders, Sun } from 'lucide-react';
 import type { SanitizedRoomState } from '@shared/index';
 import { getPhaseLabel, isDayPhaseClient, isNightPhaseClient } from '../../utils/roleHelpers';
 
@@ -19,6 +19,22 @@ export function RoomHeader({
   onOpenSettingsModal,
 }: RoomHeaderProps) {
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [copiedLink, setCopiedLink] = useState(false);
+
+  const shareUrl =
+    typeof window !== 'undefined'
+      ? `${window.location.origin}/room/${roomState.roomId}`
+      : `/room/${roomState.roomId}`;
+
+  const handleCopyShareLink = async () => {
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopiedLink(true);
+      window.setTimeout(() => setCopiedLink(false), 2000);
+    } catch {
+      // Fallback: ignore if clipboard blocked
+    }
+  };
 
   useEffect(() => {
     if (!roomState.phaseEndsAt) return;
@@ -126,6 +142,44 @@ export function RoomHeader({
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
+        {!roomState.isSandbox && (
+          <div
+            className={`flex items-center overflow-hidden rounded-xl border ${
+              isDay
+                ? 'border-slate-200 bg-slate-100 text-slate-700'
+                : 'border-white/15 bg-slate-950/70 text-slate-200'
+            }`}
+          >
+            <input
+              type="text"
+              readOnly
+              value={shareUrl}
+              onClick={(e) => e.currentTarget.select()}
+              onFocus={(e) => e.currentTarget.select()}
+              aria-label="Đường dẫn chia sẻ phòng"
+              className={`w-32 truncate bg-transparent px-2.5 py-1.5 font-mono text-[11px] outline-none sm:w-40 ${
+                isDay ? 'text-slate-700' : 'text-slate-200'
+              }`}
+              title={shareUrl}
+            />
+            <button
+              type="button"
+              onClick={() => void handleCopyShareLink()}
+              className={`inline-flex shrink-0 items-center gap-1 border-l px-2.5 py-1.5 text-[11px] font-semibold transition ${
+                copiedLink
+                  ? 'border-emerald-500/30 bg-emerald-500/20 text-emerald-400'
+                  : isDay
+                    ? 'border-slate-200 bg-white text-indigo-600 hover:bg-slate-50'
+                    : 'border-white/10 bg-white/5 text-indigo-300 hover:bg-white/15'
+              }`}
+              title="Copy link mời bạn bè"
+            >
+              {copiedLink ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+              <span>{copiedLink ? 'Đã copy' : 'Copy'}</span>
+            </button>
+          </div>
+        )}
+
         {isHost && (
           <button
             type="button"

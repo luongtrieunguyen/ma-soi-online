@@ -1,5 +1,20 @@
 import { useEffect, useState } from 'react';
-import { CircleHelp, Crown, Heart, Mic, MicOff, Skull, ThumbsDown, ThumbsUp, UserX, Vote, WifiOff } from 'lucide-react';
+import {
+  CircleHelp,
+  Crown,
+  Eye,
+  Heart,
+  Mic,
+  MicOff,
+  MoreHorizontal,
+  Skull,
+  ThumbsDown,
+  ThumbsUp,
+  UserPlus,
+  UserX,
+  Vote,
+  WifiOff,
+} from 'lucide-react';
 import type { RoomPlayerView, SanitizedRoomState, SeerVerdict } from '@shared/index';
 import { getAvatarGradient, getRoleName, isDayPhaseClient } from '../../utils/roleHelpers';
 
@@ -9,6 +24,11 @@ interface PlayerGridProps {
   roomState: SanitizedRoomState;
   onForceMute: (targetUserId: string) => void;
   onKickPlayer: (targetUserId: string) => void;
+  onMoveToSpectator?: (targetUserId: string) => void;
+  onInviteSpectatorToSeat?: (targetUserId: string) => void;
+  onRespondSeatInvite?: (accept: boolean) => void;
+  onRequestSeat?: () => void;
+  onRespondSeatRequest?: (targetUserId: string, accept: boolean) => void;
   selectableTargetIds?: string[];
   selectedTargetIds?: string[];
   selectionDisabled?: boolean;
@@ -21,6 +41,11 @@ export function PlayerGrid({
   roomState,
   onForceMute,
   onKickPlayer,
+  onMoveToSpectator,
+  onInviteSpectatorToSeat,
+  onRespondSeatInvite,
+  onRequestSeat,
+  onRespondSeatRequest,
   selectableTargetIds = [],
   selectedTargetIds = [],
   selectionDisabled = false,
@@ -29,6 +54,7 @@ export function PlayerGrid({
   onSelectTarget,
 }: PlayerGridProps) {
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [openMenuUserId, setOpenMenuUserId] = useState<string | null>(null);
   const hasAnyMicOn = roomState.players.some((p) => p.isMicOn && p.micEndsAt);
 
   useEffect(() => {
@@ -257,22 +283,65 @@ export function PlayerGrid({
               </span>
             )}
             {amIHost && (roomState.phase === 'LOBBY' || roomState.phase === 'GAME_OVER') && !isMe && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onKickPlayer(player.userId);
-                }}
-                className={`inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[10px] font-semibold ${
-                  isDay
-                    ? 'bg-rose-100 text-rose-700 hover:bg-rose-200'
-                    : 'bg-rose-500/20 text-rose-300 hover:bg-rose-500/35'
-                }`}
-                title="Mời người chơi này ra khỏi phòng"
-              >
-                <UserX className="h-3 w-3" />
-                <span>Kick</span>
-              </button>
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setOpenMenuUserId((cur) => (cur === player.userId ? null : player.userId));
+                  }}
+                  className={`inline-flex items-center rounded-lg p-1 ${
+                    isDay
+                      ? 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                      : 'bg-white/10 text-slate-200 hover:bg-white/20'
+                  }`}
+                  title="Tùy chọn người chơi"
+                >
+                  <MoreHorizontal className="h-3.5 w-3.5" />
+                </button>
+                {openMenuUserId === player.userId && (
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    className={`absolute right-0 bottom-7 z-30 w-40 rounded-xl border p-1 shadow-xl ${
+                      isDay
+                        ? 'border-slate-200 bg-white text-slate-800'
+                        : 'border-white/15 bg-slate-900 text-slate-100'
+                    }`}
+                  >
+                    {!roomState.isSandbox &&
+                      !player.isBot &&
+                      !player.isSpectatorModerator &&
+                      onMoveToSpectator && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOpenMenuUserId(null);
+                            onMoveToSpectator(player.userId);
+                          }}
+                          className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[11px] font-medium ${
+                            isDay ? 'hover:bg-slate-100' : 'hover:bg-white/10'
+                          }`}
+                        >
+                          <Eye className="h-3.5 w-3.5 text-purple-400" />
+                          <span>Khán giả</span>
+                        </button>
+                      )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpenMenuUserId(null);
+                        onKickPlayer(player.userId);
+                      }}
+                      className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[11px] font-medium text-rose-500 ${
+                        isDay ? 'hover:bg-rose-50' : 'hover:bg-rose-500/15'
+                      }`}
+                    >
+                      <UserX className="h-3.5 w-3.5" />
+                      <span>Kick</span>
+                    </button>
+                  </div>
+                )}
+              </div>
             )}
             {amIHost && player.isMicOn && !isMe && (
               <button
@@ -308,9 +377,91 @@ export function PlayerGrid({
 
   const seatedPlayers = roomState.players.filter((p) => !p.isSpectator);
   const spectators = roomState.players.filter((p) => p.isSpectator);
+  const playingSeatCount = seatedPlayers.filter((p) => !p.isSpectatorModerator).length;
+  const hasOpenSeat = playingSeatCount < roomState.settings.maxPlayers;
+  const isWaitingPhase = roomState.phase === 'LOBBY' || roomState.phase === 'GAME_OVER';
+  const pendingInvites = new Set(roomState.pendingSeatInviteUserIds ?? []);
+  const pendingRequests = new Set(roomState.pendingSeatRequestUserIds ?? []);
+  const myInvitePending = Boolean(roomState.myIsSpectator && pendingInvites.has(roomState.myUserId));
+  const myRequestPending = Boolean(roomState.myIsSpectator && pendingRequests.has(roomState.myUserId));
 
   return (
     <div className="space-y-3">
+      {myInvitePending && isWaitingPhase && onRespondSeatInvite && (
+        <div
+          className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 ${
+            isDay
+              ? 'border-emerald-300 bg-emerald-50 text-emerald-900 shadow-sm'
+              : 'border-emerald-400/40 bg-emerald-950/35 text-emerald-100'
+          }`}
+        >
+          <span className="text-xs font-semibold">
+            🪑 Chủ phòng mời bạn lên ghế người chơi! Bạn có muốn tham gia ván đấu không?
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => onRespondSeatInvite(true)}
+              className="rounded-xl bg-emerald-500 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-400"
+            >
+              Đồng ý lên ghế
+            </button>
+            <button
+              type="button"
+              onClick={() => onRespondSeatInvite(false)}
+              className={`rounded-xl border px-3 py-1.5 text-xs font-semibold ${
+                isDay
+                  ? 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
+                  : 'border-white/15 bg-white/10 text-slate-200 hover:bg-white/20'
+              }`}
+            >
+              Từ chối
+            </button>
+          </div>
+        </div>
+      )}
+
+      {amIHost && isWaitingPhase && pendingRequests.size > 0 && onRespondSeatRequest && (
+        <div
+          className={`space-y-2 rounded-2xl border px-4 py-3 ${
+            isDay
+              ? 'border-indigo-300 bg-indigo-50 text-indigo-900 shadow-sm'
+              : 'border-indigo-400/40 bg-indigo-950/30 text-indigo-100'
+          }`}
+        >
+          {spectators
+            .filter((s) => pendingRequests.has(s.userId))
+            .map((spec) => (
+              <div key={spec.userId} className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span>
+                  🪑 <strong>{spec.displayName}</strong> xin lên ghế người chơi
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={!hasOpenSeat}
+                    onClick={() => onRespondSeatRequest(spec.userId, true)}
+                    className="rounded-lg bg-indigo-500 px-3 py-1 text-[11px] font-bold text-white hover:bg-indigo-400 disabled:opacity-40"
+                  >
+                    Đồng ý
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onRespondSeatRequest(spec.userId, false)}
+                    className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold ${
+                      isDay
+                        ? 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
+                        : 'border-white/15 bg-white/10 text-slate-200 hover:bg-white/20'
+                    }`}
+                  >
+                    Từ chối
+                  </button>
+                </div>
+              </div>
+            ))}
+        </div>
+      )}
+
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {seatedPlayers.map(renderCard)}
       </div>
@@ -321,20 +472,41 @@ export function PlayerGrid({
             isDay ? 'border-slate-200 bg-white shadow-sm' : 'border-white/10 bg-slate-900/60'
           }`}
         >
-          <div
-            className={`mb-2 text-[11px] font-semibold uppercase tracking-wider ${
-              isDay ? 'text-slate-500' : 'text-slate-400'
-            }`}
-          >
-            👀 Khán giả đang xem trận ({spectators.length})
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <div
+              className={`text-[11px] font-semibold uppercase tracking-wider ${
+                isDay ? 'text-slate-500' : 'text-slate-400'
+              }`}
+            >
+              👀 Khán giả ({spectators.length}/{roomState.settings.maxSpectators})
+            </div>
+
+            {roomState.myIsSpectator && isWaitingPhase && onRequestSeat && !myInvitePending && (
+              <button
+                type="button"
+                disabled={myRequestPending || !hasOpenSeat}
+                onClick={onRequestSeat}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-500 px-3 py-1 text-[11px] font-bold text-white transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <UserPlus className="h-3.5 w-3.5" />
+                <span>
+                  {myRequestPending
+                    ? 'Đã xin lên ghế ✓'
+                    : hasOpenSeat
+                      ? 'Xin lên ghế chơi'
+                      : 'Phòng đã đủ ghế'}
+                </span>
+              </button>
+            )}
           </div>
           <div className="flex flex-wrap gap-2">
             {spectators.map((spec) => {
               const isMe = spec.userId === roomState.myUserId;
+              const isInvited = pendingInvites.has(spec.userId);
               return (
                 <div
                   key={spec.userId}
-                  className={`inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs ${
+                  className={`relative inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs ${
                     isMe
                       ? isDay
                         ? 'border-indigo-400 bg-indigo-50 text-indigo-800'
@@ -348,23 +520,72 @@ export function PlayerGrid({
                     {spec.displayName}
                     {isMe && ' (Bạn)'}
                   </span>
+                  {isInvited && (
+                    <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-400">
+                      Đã mời
+                    </span>
+                  )}
                   {!spec.isConnected && (
                     <span className="inline-flex items-center gap-0.5 text-[10px] text-rose-500">
                       <WifiOff className="h-3 w-3" /> Mất mạng
                     </span>
                   )}
-                  {amIHost && (roomState.phase === 'LOBBY' || roomState.phase === 'GAME_OVER') && !isMe && (
-                    <button
-                      type="button"
-                      onClick={() => onKickPlayer(spec.userId)}
-                      className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
-                        isDay
-                          ? 'bg-rose-100 text-rose-700 hover:bg-rose-200'
-                          : 'bg-rose-500/20 text-rose-300 hover:bg-rose-500/35'
-                      }`}
-                    >
-                      Kick
-                    </button>
+                  {amIHost && isWaitingPhase && !isMe && (
+                    <div className="relative">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setOpenMenuUserId((cur) => (cur === spec.userId ? null : spec.userId))
+                        }
+                        className={`rounded p-0.5 ${
+                          isDay
+                            ? 'text-slate-600 hover:bg-slate-200'
+                            : 'text-slate-300 hover:bg-white/10'
+                        }`}
+                        title="Tùy chọn khán giả"
+                      >
+                        <MoreHorizontal className="h-3.5 w-3.5" />
+                      </button>
+                      {openMenuUserId === spec.userId && (
+                        <div
+                          className={`absolute right-0 bottom-7 z-30 w-40 rounded-xl border p-1 shadow-xl ${
+                            isDay
+                              ? 'border-slate-200 bg-white text-slate-800'
+                              : 'border-white/15 bg-slate-900 text-slate-100'
+                          }`}
+                        >
+                          {onInviteSpectatorToSeat && (
+                            <button
+                              type="button"
+                              disabled={!hasOpenSeat || isInvited}
+                              onClick={() => {
+                                setOpenMenuUserId(null);
+                                onInviteSpectatorToSeat(spec.userId);
+                              }}
+                              className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[11px] font-medium disabled:opacity-40 ${
+                                isDay ? 'hover:bg-slate-100' : 'hover:bg-white/10'
+                              }`}
+                            >
+                              <UserPlus className="h-3.5 w-3.5 text-emerald-400" />
+                              <span>{isInvited ? 'Đã mời lên chơi' : 'Mời lên chơi'}</span>
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOpenMenuUserId(null);
+                              onKickPlayer(spec.userId);
+                            }}
+                            className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[11px] font-medium text-rose-500 ${
+                              isDay ? 'hover:bg-rose-50' : 'hover:bg-rose-500/15'
+                            }`}
+                          >
+                            <UserX className="h-3.5 w-3.5" />
+                            <span>Kick</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   )}
                 </div>
               );

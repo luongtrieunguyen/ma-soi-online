@@ -101,6 +101,8 @@ export interface InternalRoomState {
   villagerSkillsDisabled: boolean;
   pendingHunterUserId: string | null;
   skipSpeakingAgreedUserIds: Set<string>;
+  pendingSeatInviteUserIds: Set<string>;
+  pendingSeatRequestUserIds: Set<string>;
 
   // Wave 2 match-level flags
   silverPowderTonight: boolean; // Thợ Rèn bảo vệ cả làng đêm tới

@@ -58,6 +58,7 @@ export type ChatChannelType =
 export interface RoomSettings {
   roomName: string;
   maxPlayers: number;
+  maxSpectators: number; // Số lượng khán giả tối đa (0-10)
   hostMode: HostMode;
   micUnlimited: boolean; // true = bật mic vĩnh viễn không tự ngắt theo giờ
   micDurationSec: number; // Thời gian giữ mic tối đa (5-300 giây) khi micUnlimited = false
@@ -82,6 +83,7 @@ export interface PublicRoomSummary {
   currentPlayers: number;
   maxPlayers: number;
   spectatorCount?: number;
+  maxSpectators?: number;
   isSandbox?: boolean;
   phase: GamePhase;
   roleCounts: Record<string, number>;
@@ -121,6 +123,7 @@ export interface ChatMessage {
   content: string;
   createdAt: number;
   isSystem?: boolean;
+  senderIsSpectator?: boolean;
 }
 
 export interface NightActionPrompt {
@@ -203,6 +206,10 @@ export interface SanitizedRoomState {
   myIsAlive: boolean;
   myIsModerator: boolean;
   myIsSpectator?: boolean;
+  /** Danh sách ID khán giả đang được chủ phòng mời lên ghế chơi */
+  pendingSeatInviteUserIds?: string[];
+  /** Danh sách ID khán giả đang xin lên ghế chơi */
+  pendingSeatRequestUserIds?: string[];
   nightPrompt: NightActionPrompt | null;
   dayPrompt: DayActionPrompt | null;
   skipSpeakingAgreedUserIds: string[];

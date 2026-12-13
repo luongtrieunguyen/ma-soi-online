@@ -49,6 +49,7 @@ export function serializePublicRoomSummary(room: InternalRoomState): PublicRoomS
     currentPlayers: getPlayingSeatCount(room),
     maxPlayers: room.settings.maxPlayers,
     spectatorCount: getSpectatorCount(room),
+    maxSpectators: room.settings.maxSpectators,
     phase: room.phase,
     roleCounts: room.settings.roleCounts,
     roleRules: room.settings.roleRules,
@@ -324,6 +325,12 @@ export function serializeRoomForUser(
     myIsAlive: viewer.isAlive,
     myIsModerator: viewer.isSpectatorModerator,
     myIsSpectator: viewer.isSpectator,
+    ...(room.phase === 'LOBBY' || room.phase === 'GAME_OVER'
+      ? {
+          pendingSeatInviteUserIds: Array.from(room.pendingSeatInviteUserIds),
+          pendingSeatRequestUserIds: Array.from(room.pendingSeatRequestUserIds),
+        }
+      : {}),
     nightPrompt: resolvedNightPrompt,
     dayPrompt: buildDayPromptForPlayer(room, viewer),
     skipSpeakingAgreedUserIds: Array.from(room.skipSpeakingAgreedUserIds),

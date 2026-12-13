@@ -20,7 +20,6 @@ import { clampNumber, validateAndNormalizeRoomSettings } from './validation';
 
 const LOBBY_DISCONNECT_TIMEOUT_MS = 15_000;
 const MATCH_DISCONNECT_TIMEOUT_MS = 30_000;
-const MAX_SPECTATORS = 12;
 
 function generateShortRoomId(): string {
   return crypto.randomBytes(3).toString('hex').toUpperCase();
@@ -245,6 +244,8 @@ export class RoomManager {
       villagerSkillsDisabled: false,
       pendingHunterUserId: null,
       skipSpeakingAgreedUserIds: new Set<string>(),
+      pendingSeatInviteUserIds: new Set<string>(),
+      pendingSeatRequestUserIds: new Set<string>(),
       silverPowderTonight: false,
       lynchCancelledToday: false,
       lynchProtectedUserId: null,
@@ -273,6 +274,7 @@ export class RoomManager {
     user: UserProfile,
     socketId: string,
     roomId: string,
+    options?: { asSpectator?: boolean },
   ): { ok: true; room: InternalRoomState; isReconnect: boolean } | { ok: false; error: string } {
     const room = this.rooms.get(roomId);
     if (!room) {
@@ -308,17 +310,24 @@ export class RoomManager {
     const isLobby = room.phase === 'LOBBY';
     const isPostGame = room.phase === 'GAME_OVER';
     const joinAsSpectator =
-      (!isLobby && !isPostGame) || (isPostGame && currentSeats >= room.settings.maxPlayers);
-
-    if (isLobby && currentSeats >= room.settings.maxPlayers) {
-      return { ok: false, error: 'Phòng đã đủ người chơi.' };
-    }
+      Boolean(options?.asSpectator) ||
+      (!isLobby && !isPostGame) ||
+      currentSeats >= room.settings.maxPlayers;
 
     if (joinAsSpectator) {
-      if (getSpectatorCount(room) >= MAX_SPECTATORS) {
+      if (room.settings.maxSpectators <= 0) {
         return {
           ok: false,
-          error: `Phòng xem trận đã đạt tối đa (${MAX_SPECTATORS} khán giả).`,
+          error:
+            (isLobby || isPostGame) && currentSeats >= room.settings.maxPlayers
+              ? 'Phòng đã đủ người chơi và không mở chỗ khán giả.'
+              : 'Phòng này không cho phép khán giả vào xem.',
+        };
+      }
+      if (getSpectatorCount(room) >= room.settings.maxSpectators) {
+        return {
+          ok: false,
+          error: `Phòng xem trận đã đạt tối đa (${room.settings.maxSpectators} khán giả).`,
         };
       }
       const spectator = createInitialPlayerState({
@@ -399,6 +408,8 @@ export class RoomManager {
     }
 
     room.skipSpeakingAgreedUserIds.delete(userId);
+    room.pendingSeatInviteUserIds.delete(userId);
+    room.pendingSeatRequestUserIds.delete(userId);
 
     if (
       !player.isSpectator &&
@@ -407,10 +418,6 @@ export class RoomManager {
       room.phase !== 'GAME_OVER'
     ) {
       this.onPlayerRemovedDuringMatch?.(room, userId);
-    }
-
-    if (room.phase === 'LOBBY') {
-      this.promoteWaitingSpectators(room);
     }
 
     this.broadcastRoomState(room);
@@ -455,6 +462,8 @@ export class RoomManager {
     if (target.micTimer) clearTimeout(target.micTimer);
 
     room.players.delete(targetUserId);
+    room.pendingSeatInviteUserIds.delete(targetUserId);
+    room.pendingSeatRequestUserIds.delete(targetUserId);
     this.userToRoom.delete(targetUserId);
     room.systemAnnouncements.push(`🚫 ${target.displayName} đã bị Quản trò mời ra khỏi phòng.`);
 
@@ -470,9 +479,203 @@ export class RoomManager {
       }
     }
 
-    if (room.phase === 'LOBBY') {
-      this.promoteWaitingSpectators(room);
+    this.broadcastRoomState(room);
+    this.broadcastLobbyUpdate();
+    return { ok: true };
+  }
+
+  public movePlayerToSpectator(
+    roomId: string,
+    actorUserId: string,
+    targetUserId: string,
+  ): { ok: true } | { ok: false; error: string } {
+    const room = this.rooms.get(roomId);
+    if (!room) return { ok: false, error: 'Phòng không tồn tại.' };
+    if (room.isSandbox) return { ok: false, error: 'Không áp dụng trong Phòng Ảo Sandbox.' };
+
+    const actor = room.players.get(actorUserId);
+    if (!actor || !actor.isHost) {
+      return { ok: false, error: 'Chỉ Chủ phòng mới có quyền chuyển người chơi thành khán giả.' };
     }
+    if (room.phase !== 'LOBBY' && room.phase !== 'GAME_OVER') {
+      return { ok: false, error: 'Chỉ có thể chuyển thành khán giả khi không đang trong trận.' };
+    }
+    if (targetUserId === actorUserId) {
+      return { ok: false, error: 'Không thể tự chuyển chính mình.' };
+    }
+
+    const target = room.players.get(targetUserId);
+    if (!target || target.isSpectator || target.isSpectatorModerator || target.isBot) {
+      return { ok: false, error: 'Chỉ có thể chuyển người chơi đang ngồi ghế.' };
+    }
+    if (getSpectatorCount(room) >= room.settings.maxSpectators) {
+      return {
+        ok: false,
+        error: `Số lượng khán giả đã đạt tối đa (${room.settings.maxSpectators}).`,
+      };
+    }
+
+    target.isSpectator = true;
+    target.isAlive = false;
+    target.seatNumber = 0;
+    room.pendingSeatInviteUserIds.delete(targetUserId);
+    room.pendingSeatRequestUserIds.delete(targetUserId);
+    room.systemAnnouncements.push(`👀 ${target.displayName} đã được chuyển thành khán giả.`);
+
+    this.broadcastRoomState(room);
+    this.broadcastLobbyUpdate();
+    return { ok: true };
+  }
+
+  public inviteSpectatorToSeat(
+    roomId: string,
+    actorUserId: string,
+    targetUserId: string,
+  ): { ok: true } | { ok: false; error: string } {
+    const room = this.rooms.get(roomId);
+    if (!room) return { ok: false, error: 'Phòng không tồn tại.' };
+
+    const actor = room.players.get(actorUserId);
+    if (!actor || !actor.isHost) {
+      return { ok: false, error: 'Chỉ Chủ phòng mới có quyền mời khán giả lên chơi.' };
+    }
+    if (room.phase !== 'LOBBY' && room.phase !== 'GAME_OVER') {
+      return { ok: false, error: 'Chỉ có thể mời khán giả lên ghế khi không đang trong trận.' };
+    }
+
+    const target = room.players.get(targetUserId);
+    if (!target || !target.isSpectator || target.isSpectatorModerator) {
+      return { ok: false, error: 'Người này hiện không phải là khán giả.' };
+    }
+    if (getPlayingSeatCount(room) >= room.settings.maxPlayers) {
+      return { ok: false, error: 'Phòng đã đủ người chơi, chưa có ghế trống.' };
+    }
+
+    room.pendingSeatInviteUserIds.add(targetUserId);
+    this.broadcastRoomState(room);
+    return { ok: true };
+  }
+
+  public respondSeatInvite(
+    roomId: string,
+    userId: string,
+    accept: boolean,
+  ): { ok: true } | { ok: false; error: string } {
+    const room = this.rooms.get(roomId);
+    if (!room) return { ok: false, error: 'Phòng không tồn tại.' };
+
+    const player = room.players.get(userId);
+    if (!player || !player.isSpectator || player.isSpectatorModerator) {
+      return { ok: false, error: 'Bạn không ở trạng thái khán giả.' };
+    }
+    if (!room.pendingSeatInviteUserIds.has(userId)) {
+      return { ok: false, error: 'Lời mời lên ghế đã hết hạn.' };
+    }
+
+    room.pendingSeatInviteUserIds.delete(userId);
+
+    if (room.phase !== 'LOBBY' && room.phase !== 'GAME_OVER') {
+      this.broadcastRoomState(room);
+      return { ok: false, error: 'Trận đấu đã bắt đầu.' };
+    }
+
+    const host = Array.from(room.players.values()).find((p) => p.isHost);
+
+    if (!accept) {
+      if (host?.socketId && this.io) {
+        this.io.to(host.socketId).emit('room:seat_notice', {
+          message: `👀 ${player.displayName} đã từ chối lời mời lên ghế chơi.`,
+        });
+      }
+      this.broadcastRoomState(room);
+      return { ok: true };
+    }
+
+    if (getPlayingSeatCount(room) >= room.settings.maxPlayers) {
+      this.broadcastRoomState(room);
+      return { ok: false, error: 'Phòng đã đủ ghế trước khi bạn xác nhận.' };
+    }
+
+    player.isSpectator = false;
+    player.isAlive = true;
+    player.seatNumber = findNextAvailableSeat(room, userId);
+    room.pendingSeatRequestUserIds.delete(userId);
+    room.systemAnnouncements.push(`🪑 ${player.displayName} đã đồng ý lên ghế người chơi!`);
+
+    this.broadcastRoomState(room);
+    this.broadcastLobbyUpdate();
+    return { ok: true };
+  }
+
+  public requestSeatFromSpectator(
+    roomId: string,
+    userId: string,
+  ): { ok: true } | { ok: false; error: string } {
+    const room = this.rooms.get(roomId);
+    if (!room) return { ok: false, error: 'Phòng không tồn tại.' };
+    if (room.phase !== 'LOBBY' && room.phase !== 'GAME_OVER') {
+      return { ok: false, error: 'Chỉ có thể xin lên ghế chơi khi không đang trong trận.' };
+    }
+
+    const player = room.players.get(userId);
+    if (!player || !player.isSpectator || player.isSpectatorModerator) {
+      return { ok: false, error: 'Chỉ khán giả mới có thể xin lên ghế chơi.' };
+    }
+    if (getPlayingSeatCount(room) >= room.settings.maxPlayers) {
+      return { ok: false, error: 'Hiện phòng đã đủ ghế người chơi.' };
+    }
+
+    room.pendingSeatRequestUserIds.add(userId);
+    this.broadcastRoomState(room);
+    return { ok: true };
+  }
+
+  public respondSeatRequest(
+    roomId: string,
+    actorUserId: string,
+    targetUserId: string,
+    accept: boolean,
+  ): { ok: true } | { ok: false; error: string } {
+    const room = this.rooms.get(roomId);
+    if (!room) return { ok: false, error: 'Phòng không tồn tại.' };
+
+    const actor = room.players.get(actorUserId);
+    if (!actor || !actor.isHost) {
+      return { ok: false, error: 'Chỉ Chủ phòng mới có quyền duyệt yêu cầu lên ghế.' };
+    }
+    if (room.phase !== 'LOBBY' && room.phase !== 'GAME_OVER') {
+      return { ok: false, error: 'Chỉ xử lý được khi không đang trong trận.' };
+    }
+
+    const target = room.players.get(targetUserId);
+    if (!target || !target.isSpectator) {
+      room.pendingSeatRequestUserIds.delete(targetUserId);
+      this.broadcastRoomState(room);
+      return { ok: false, error: 'Khán giả này không còn trong danh sách chờ.' };
+    }
+
+    room.pendingSeatRequestUserIds.delete(targetUserId);
+
+    if (!accept) {
+      if (target.socketId && this.io) {
+        this.io.to(target.socketId).emit('room:seat_notice', {
+          message: 'Chủ phòng đã từ chối yêu cầu lên ghế chơi của bạn.',
+        });
+      }
+      this.broadcastRoomState(room);
+      return { ok: true };
+    }
+
+    if (getPlayingSeatCount(room) >= room.settings.maxPlayers) {
+      this.broadcastRoomState(room);
+      return { ok: false, error: 'Phòng đã đủ người chơi.' };
+    }
+
+    target.isSpectator = false;
+    target.isAlive = true;
+    target.seatNumber = findNextAvailableSeat(room, targetUserId);
+    room.pendingSeatInviteUserIds.delete(targetUserId);
+    room.systemAnnouncements.push(`🪑 ${target.displayName} đã được Chủ phòng đồng ý lên ghế chơi!`);
 
     this.broadcastRoomState(room);
     this.broadcastLobbyUpdate();
@@ -613,6 +816,15 @@ export class RoomManager {
     if (patch.revealRolesToDead !== undefined) {
       room.settings.revealRolesToDead = Boolean(patch.revealRolesToDead);
     }
+    if (patch.maxSpectators !== undefined) {
+      // Cho phép giảm maxSpectators thấp hơn số khán giả hiện tại (không kick người đang xem, chỉ chặn người mới)
+      room.settings.maxSpectators = clampNumber(
+        patch.maxSpectators,
+        0,
+        10,
+        room.settings.maxSpectators,
+      );
+    }
 
     // Cho phép chỉnh bộ Role / Luật biến thể ở LOBBY và sau khi kết thúc trận (GAME_OVER)
     if (room.phase === 'LOBBY' || room.phase === 'GAME_OVER') {
@@ -660,7 +872,6 @@ export class RoomManager {
           } else if (actor.seatNumber <= 0) {
             actor.seatNumber = findNextAvailableSeat(room, actor.userId);
           }
-          this.promoteWaitingSpectators(room);
         }
         room.systemAnnouncements.push('🃏 Quản trò đã cập nhật bộ Role / cài đặt phòng.');
       }
@@ -701,6 +912,8 @@ export class RoomManager {
     room.villagerSkillsDisabled = false;
     room.pendingHunterUserId = null;
     room.skipSpeakingAgreedUserIds.clear();
+    room.pendingSeatInviteUserIds.clear();
+    room.pendingSeatRequestUserIds.clear();
     room.silverPowderTonight = false;
     room.lynchCancelledToday = false;
     room.lynchProtectedUserId = null;
@@ -729,8 +942,6 @@ export class RoomManager {
     }
 
     let seatCounter = 1;
-    let assignedPlayingSeats = 0;
-    const promotedNames: string[] = [];
 
     const resetPlayerRuntimeFields = (player: InternalPlayerState) => {
       player.roleId = null;
@@ -787,7 +998,6 @@ export class RoomManager {
         player.seatNumber = 0;
       } else {
         player.seatNumber = seatCounter++;
-        assignedPlayingSeats += 1;
       }
       resetPlayerRuntimeFields(player);
     }
@@ -796,54 +1006,18 @@ export class RoomManager {
       this.syncSandboxBots(room);
     }
 
+    // Giữ nguyên khán giả ở vị trí khán giả (không tự động đẩy lên ghế; chỉ lên khi được mời & đồng ý)
     for (const spec of waitingSpectators) {
       resetPlayerRuntimeFields(spec);
       spec.isSpectatorModerator = false;
-      if (assignedPlayingSeats < room.settings.maxPlayers) {
-        spec.isSpectator = false;
-        spec.isAlive = true;
-        spec.seatNumber = seatCounter++;
-        assignedPlayingSeats += 1;
-        promotedNames.push(spec.displayName);
-      } else {
-        spec.isSpectator = true;
-        spec.isAlive = false;
-        spec.seatNumber = 0;
-      }
-    }
-
-    if (promotedNames.length > 0) {
-      room.systemAnnouncements.push(
-        `🪑 ${promotedNames.join(', ')} đã được đẩy lên vị trí người chơi cho ván mới!`,
-      );
+      spec.isSpectator = true;
+      spec.isAlive = false;
+      spec.seatNumber = 0;
     }
 
     this.broadcastRoomState(room);
     this.broadcastLobbyUpdate();
     return { ok: true, room };
-  }
-
-  private promoteWaitingSpectators(room: InternalRoomState): void {
-    let available = room.settings.maxPlayers - getPlayingSeatCount(room);
-    if (available <= 0) return;
-
-    const promotedNames: string[] = [];
-    for (const player of room.players.values()) {
-      if (available <= 0) break;
-      if (!player.isSpectator || player.isSpectatorModerator) continue;
-
-      player.isSpectator = false;
-      player.isAlive = true;
-      player.seatNumber = findNextAvailableSeat(room, player.userId);
-      available -= 1;
-      promotedNames.push(player.displayName);
-    }
-
-    if (promotedNames.length > 0) {
-      room.systemAnnouncements.push(
-        `🪑 ${promotedNames.join(', ')} đã được đẩy lên vị trí người chơi cho ván mới!`,
-      );
-    }
   }
 
   private promoteNextHost(room: InternalRoomState): void {
@@ -868,6 +1042,8 @@ export class RoomManager {
         nextHost.seatNumber = findNextAvailableSeat(room, nextHost.userId);
       }
     }
+    room.pendingSeatInviteUserIds.delete(nextHost.userId);
+    room.pendingSeatRequestUserIds.delete(nextHost.userId);
     room.systemAnnouncements.push(`${nextHost.displayName} đã trở thành Chủ phòng mới.`);
   }
 

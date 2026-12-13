@@ -24,12 +24,14 @@ import { getPhaseLabel } from '../utils/roleHelpers';
 import { CreateRoomTab } from '../components/lobby/CreateRoomTab';
 import { ProfileTab } from '../components/lobby/ProfileTab';
 
-type LobbyTab = 'rooms' | 'create' | 'profile' | 'admin';
+export type LobbyTab = 'rooms' | 'create' | 'profile' | 'admin';
 
 interface LobbyPageProps {
   user: UserProfile;
   rooms: PublicRoomSummary[];
-  onJoinRoom: (roomId: string) => void;
+  activeTab: LobbyTab;
+  onSelectTab: (tab: LobbyTab) => void;
+  onJoinRoom: (roomId: string, asSpectator?: boolean) => void;
   onCreateRoom: (settings: RoomSettings, isSandbox?: boolean) => void;
   creatingRoom: boolean;
   lobbyError: string | null;
@@ -40,6 +42,8 @@ interface LobbyPageProps {
 export function LobbyPage({
   user,
   rooms,
+  activeTab,
+  onSelectTab,
   onJoinRoom,
   onCreateRoom,
   creatingRoom,
@@ -47,7 +51,6 @@ export function LobbyPage({
   onUserUpdated,
   onLogout,
 }: LobbyPageProps) {
-  const [activeTab, setActiveTab] = useState<LobbyTab>('rooms');
   const [inspectingRoom, setInspectingRoom] = useState<PublicRoomSummary | null>(null);
 
   useEffect(() => {
@@ -75,7 +78,7 @@ export function LobbyPage({
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => setActiveTab('rooms')}
+              onClick={() => onSelectTab('rooms')}
               className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
                 activeTab === 'rooms'
                   ? 'bg-indigo-500 text-white shadow'
@@ -88,7 +91,7 @@ export function LobbyPage({
 
             <button
               type="button"
-              onClick={() => setActiveTab('create')}
+              onClick={() => onSelectTab('create')}
               className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
                 activeTab === 'create'
                   ? 'bg-indigo-500 text-white shadow'
@@ -101,7 +104,7 @@ export function LobbyPage({
 
             <button
               type="button"
-              onClick={() => setActiveTab('profile')}
+              onClick={() => onSelectTab('profile')}
               className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
                 activeTab === 'profile'
                   ? 'bg-indigo-500 text-white shadow'
@@ -115,7 +118,7 @@ export function LobbyPage({
             {user.isAdmin && (
               <button
                 type="button"
-                onClick={() => setActiveTab('admin')}
+                onClick={() => onSelectTab('admin')}
                 className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
                   activeTab === 'admin'
                     ? 'bg-amber-500 text-slate-950 shadow'
@@ -164,7 +167,7 @@ export function LobbyPage({
                 </p>
                 <button
                   type="button"
-                  onClick={() => setActiveTab('create')}
+                  onClick={() => onSelectTab('create')}
                   className="mt-4 inline-flex items-center gap-2 rounded-xl bg-indigo-500 px-4 py-2.5 text-xs font-semibold text-white hover:bg-indigo-400"
                 >
                   <PlusCircle className="h-4 w-4" />
@@ -227,49 +230,54 @@ export function LobbyPage({
                         </div>
                       </div>
 
-                      <div className="mt-5 flex items-center justify-between border-t border-white/10 pt-3.5">
+                      <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3.5">
                         <div className="flex items-center gap-2 text-sm font-bold text-white">
                           <div className="flex items-center gap-1.5">
                             <Users className="h-4 w-4 text-indigo-400" />
                             <span>
-                              {room.currentPlayers} / {room.maxPlayers}
+                              {room.currentPlayers}/{room.maxPlayers}
                             </span>
                           </div>
-                          {(room.spectatorCount ?? 0) > 0 && (
+                          {(room.maxSpectators ?? 5) > 0 && (
                             <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-medium text-slate-300">
-                              👀 {room.spectatorCount} xem
+                              👀 {room.spectatorCount ?? 0}/{room.maxSpectators ?? 5}
                             </span>
                           )}
                         </div>
 
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           <button
                             type="button"
                             onClick={() => setInspectingRoom(room)}
-                            className="inline-flex items-center gap-1 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-white/10"
+                            className="inline-flex items-center gap-1 rounded-xl border border-white/15 bg-white/5 px-2.5 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-white/10"
                           >
                             <BookOpen className="h-3.5 w-3.5 text-indigo-300" />
                             <span>Xem Role</span>
                           </button>
 
-                          <button
-                            type="button"
-                            disabled={room.phase === 'LOBBY' && isFull}
-                            onClick={() => onJoinRoom(room.roomId)}
-                            className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold text-white transition disabled:cursor-not-allowed disabled:opacity-40 ${
-                              isPlaying
-                                ? 'bg-amber-600 hover:bg-amber-500'
-                                : 'bg-indigo-500 hover:bg-indigo-400'
-                            }`}
-                          >
-                            {isPlaying
-                              ? 'Xem trận'
-                              : room.phase === 'LOBBY' && isFull
-                                ? 'Đầy'
-                                : room.phase === 'GAME_OVER' && isFull
-                                  ? 'Xem / Chờ chỗ'
-                                  : 'Vào phòng'}
-                          </button>
+                          {!isPlaying && (
+                            <button
+                              type="button"
+                              disabled={isFull}
+                              onClick={() => onJoinRoom(room.roomId, false)}
+                              className="rounded-xl bg-indigo-500 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-40"
+                            >
+                              {isFull ? 'Đầy ghế' : 'Vào phòng'}
+                            </button>
+                          )}
+
+                          {(room.maxSpectators ?? 5) > 0 && (
+                            <button
+                              type="button"
+                              disabled={(room.spectatorCount ?? 0) >= (room.maxSpectators ?? 5)}
+                              onClick={() => onJoinRoom(room.roomId, true)}
+                              className="rounded-xl bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-amber-500 disabled:cursor-not-allowed disabled:opacity-40"
+                            >
+                              {(room.spectatorCount ?? 0) >= (room.maxSpectators ?? 5)
+                                ? 'Đủ khán giả'
+                                : 'Vào xem'}
+                            </button>
+                          )}
                         </div>
                       </div>
                     </div>

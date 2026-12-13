@@ -100,7 +100,9 @@ export function registerSocketHandlers(io: AppSocketServer): void {
           return;
         }
 
-        const result = roomManager.joinRoom(user, socket.id, payload.roomId);
+        const result = roomManager.joinRoom(user, socket.id, payload.roomId, {
+          asSpectator: Boolean(payload.asSpectator),
+        });
         if (!result.ok) {
           cb({ ok: false, error: result.error });
           return;
@@ -140,6 +142,69 @@ export function registerSocketHandlers(io: AppSocketServer): void {
         return;
       }
       const result = roomManager.kickPlayer(payload.roomId, userId, payload.targetUserId);
+      cb(result.ok ? { ok: true } : { ok: false, error: result.error });
+    });
+
+    socket.on('room:move_to_spectator', (payload, cb) => {
+      const userId = socket.data.userId;
+      if (!userId) {
+        cb({ ok: false, error: 'Phiên socket chưa xác thực người dùng.' });
+        return;
+      }
+      const result = roomManager.movePlayerToSpectator(
+        payload.roomId,
+        userId,
+        payload.targetUserId,
+      );
+      cb(result.ok ? { ok: true } : { ok: false, error: result.error });
+    });
+
+    socket.on('room:invite_spectator_to_seat', (payload, cb) => {
+      const userId = socket.data.userId;
+      if (!userId) {
+        cb({ ok: false, error: 'Phiên socket chưa xác thực người dùng.' });
+        return;
+      }
+      const result = roomManager.inviteSpectatorToSeat(
+        payload.roomId,
+        userId,
+        payload.targetUserId,
+      );
+      cb(result.ok ? { ok: true } : { ok: false, error: result.error });
+    });
+
+    socket.on('room:respond_seat_invite', (payload, cb) => {
+      const userId = socket.data.userId;
+      if (!userId) {
+        cb({ ok: false, error: 'Phiên socket chưa xác thực người dùng.' });
+        return;
+      }
+      const result = roomManager.respondSeatInvite(payload.roomId, userId, payload.accept);
+      cb(result.ok ? { ok: true } : { ok: false, error: result.error });
+    });
+
+    socket.on('room:request_seat', (payload, cb) => {
+      const userId = socket.data.userId;
+      if (!userId) {
+        cb({ ok: false, error: 'Phiên socket chưa xác thực người dùng.' });
+        return;
+      }
+      const result = roomManager.requestSeatFromSpectator(payload.roomId, userId);
+      cb(result.ok ? { ok: true } : { ok: false, error: result.error });
+    });
+
+    socket.on('room:respond_seat_request', (payload, cb) => {
+      const userId = socket.data.userId;
+      if (!userId) {
+        cb({ ok: false, error: 'Phiên socket chưa xác thực người dùng.' });
+        return;
+      }
+      const result = roomManager.respondSeatRequest(
+        payload.roomId,
+        userId,
+        payload.targetUserId,
+        payload.accept,
+      );
       cb(result.ok ? { ok: true } : { ok: false, error: result.error });
     });
 

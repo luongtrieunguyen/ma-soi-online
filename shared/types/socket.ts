@@ -20,12 +20,32 @@ export interface ClientToServerEvents {
     cb: (res: SocketResponse<{ roomId: string }>) => void,
   ) => void;
   'room:join': (
-    payload: { userId: string; roomId: string },
+    payload: { userId: string; roomId: string; asSpectator?: boolean },
     cb: (res: SocketResponse<SanitizedRoomState>) => void,
   ) => void;
   'room:leave': (payload: { userId: string; roomId: string }, cb?: () => void) => void;
   'room:kick': (
     payload: { roomId: string; targetUserId: string },
+    cb: (res: SocketResponse) => void,
+  ) => void;
+  'room:move_to_spectator': (
+    payload: { roomId: string; targetUserId: string },
+    cb: (res: SocketResponse) => void,
+  ) => void;
+  'room:invite_spectator_to_seat': (
+    payload: { roomId: string; targetUserId: string },
+    cb: (res: SocketResponse) => void,
+  ) => void;
+  'room:respond_seat_invite': (
+    payload: { roomId: string; accept: boolean },
+    cb: (res: SocketResponse) => void,
+  ) => void;
+  'room:request_seat': (
+    payload: { roomId: string },
+    cb: (res: SocketResponse) => void,
+  ) => void;
+  'room:respond_seat_request': (
+    payload: { roomId: string; targetUserId: string; accept: boolean },
     cb: (res: SocketResponse) => void,
   ) => void;
   'room:start': (payload: { roomId: string }, cb: (res: SocketResponse) => void) => void;
@@ -113,4 +133,5 @@ export interface ServerToClientEvents {
     data: unknown;
   }) => void;
   'room:kicked_to_lobby': (payload: { reason: string }) => void;
+  'room:seat_notice': (payload: { message: string }) => void;
 }

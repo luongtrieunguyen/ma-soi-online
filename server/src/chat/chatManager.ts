@@ -163,6 +163,7 @@ export function handleSendChat(
     senderLabel,
     content,
     createdAt: Date.now(),
+    ...(sender.isSpectator && !sender.isSpectatorModerator ? { senderIsSpectator: true } : {}),
     ...(resolvedTargetId ? { targetUserId: resolvedTargetId } : {}),
     ...(nightGroup ? { nightGroup } : {}),
   };

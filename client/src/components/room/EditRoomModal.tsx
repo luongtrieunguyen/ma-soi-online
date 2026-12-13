@@ -82,6 +82,9 @@ export function EditRoomModal({
       ),
       allowModNightVoice: draft.allowModNightVoice,
       revealRolesToDead: draft.revealRolesToDead,
+      maxSpectators: Number.isFinite(draft.maxSpectators)
+        ? Math.min(10, Math.max(0, Math.round(draft.maxSpectators)))
+        : currentSettings.maxSpectators,
     };
 
     if (canEditRoles) {
@@ -265,6 +268,22 @@ export function EditRoomModal({
                         postGameDurationSec: Math.max(0, Number(e.target.value) || 0),
                       }))
                     }
+                    className="w-full rounded-lg border border-white/15 bg-slate-900 px-3 py-1.5 text-sm text-white"
+                  />
+                </div>
+                <div className="rounded-xl border border-white/10 bg-slate-950/60 p-3">
+                  <label className="mb-1 block text-xs text-slate-400">
+                    Khán giả tối đa (0–10)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={10}
+                    value={draft.maxSpectators}
+                    onChange={(e) => {
+                      const val = Math.min(10, Math.max(0, Math.floor(Number(e.target.value) || 0)));
+                      setDraft((d) => ({ ...d, maxSpectators: val }));
+                    }}
                     className="w-full rounded-lg border border-white/15 bg-slate-900 px-3 py-1.5 text-sm text-white"
                   />
                 </div>

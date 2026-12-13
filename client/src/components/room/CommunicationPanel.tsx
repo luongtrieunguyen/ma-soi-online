@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
+  Eye,
   MessageSquare,
   Mic,
   MicOff,
@@ -280,11 +281,12 @@ export function CommunicationPanel({
                 className={`flex flex-col ${isMine ? 'items-end' : 'items-start'}`}
               >
                 <span
-                  className={`mb-0.5 text-[10px] font-semibold ${
-                    isDay ? 'text-slate-500' : 'text-slate-400'
-                  }`}
+                  className={`mb-0.5 inline-flex items-center gap-1 text-[10px] font-semibold ${
+                    msg.senderIsSpectator ? 'italic ' : ''
+                  }${isDay ? 'text-slate-500' : 'text-slate-400'}`}
                 >
-                  {msg.senderLabel}
+                  {msg.senderIsSpectator && <Eye className="h-3 w-3 shrink-0" />}
+                  <span>{msg.senderLabel}</span>
                 </span>
                 <div
                   className={`max-w-[85%] rounded-2xl px-3 py-2 leading-relaxed ${

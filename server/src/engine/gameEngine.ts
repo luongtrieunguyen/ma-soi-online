@@ -116,6 +116,8 @@ export class GameEngine {
     room.wolfVotes = {};
     room.pendingHunterUserId = null;
     room.skipSpeakingAgreedUserIds.clear();
+    room.pendingSeatInviteUserIds.clear();
+    room.pendingSeatRequestUserIds.clear();
     room.silverPowderTonight = false;
     room.lynchCancelledToday = false;
     room.lynchProtectedUserId = null;
