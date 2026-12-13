@@ -76,13 +76,20 @@ export function GameActionCenter({
     : prompt?.actionType === 'select_two'
       ? 2
       : 1;
+  const isLoneWolfEvenDual =
+    prompt?.roleId === 'lone_wolf' && (prompt.loneWolfHuntPoolIds?.length ?? 0) > 0;
   const isLoneWolfHuntMode =
     prompt?.roleId === 'lone_wolf' && activeModeObj?.id === 'lone_wolf_hunt';
-  const selectedTargets = isLoneWolfHuntMode
-    ? prompt?.loneWolfHuntTargetId
-      ? [prompt.loneWolfHuntTargetId]
-      : []
-    : (prompt?.selectedTargetIds ?? []);
+  const selectedTargets = isLoneWolfEvenDual
+    ? [
+        ...(prompt?.selectedTargetIds ?? []),
+        ...(prompt?.loneWolfHuntTargetId ? [prompt.loneWolfHuntTargetId] : []),
+      ]
+    : isLoneWolfHuntMode
+      ? prompt?.loneWolfHuntTargetId
+        ? [prompt.loneWolfHuntTargetId]
+        : []
+      : (prompt?.selectedTargetIds ?? []);
 
   const getPlayerName = (userId: string | null | undefined) =>
     roomState.players.find((p) => p.userId === userId)?.displayName ?? 'Không rõ';
@@ -526,7 +533,10 @@ export function GameActionCenter({
                 </div>
               )}
 
-              {prompt.roleId === 'lone_wolf' && (prompt.selectedTargetIds.length > 0 || prompt.loneWolfHuntTargetId) && (
+              {prompt.roleId === 'lone_wolf' &&
+                (isLoneWolfEvenDual ||
+                  prompt.selectedTargetIds.length > 0 ||
+                  prompt.loneWolfHuntTargetId) && (
                 <div className="flex flex-wrap gap-3 rounded-xl border border-red-400/25 bg-red-950/25 px-3 py-1.5 text-[11px] text-rose-200">
                   <span>
                     🐺 Cắn cùng bầy:{' '}
@@ -534,7 +544,7 @@ export function GameActionCenter({
                       {prompt.selectedTargetIds[0] ? getPlayerName(prompt.selectedTargetIds[0]) : 'Chưa chọn'}
                     </strong>
                   </span>
-                  {prompt.actionModes?.some((m) => m.id === 'lone_wolf_hunt') && (
+                  {(isLoneWolfEvenDual || Boolean(prompt.loneWolfHuntTargetId)) && (
                     <span>
                       🩸 Săn đồng bọn (ẩn):{' '}
                       <strong>
@@ -551,6 +561,22 @@ export function GameActionCenter({
                     <>
                       Đã chọn chế độ: <strong>{activeModeObj?.label ?? 'Thực hiện'}</strong> (tự động xác nhận khi hết giờ)
                     </>
+                  ) : isLoneWolfEvenDual ? (
+                    selectedTargets.length > 0 ? (
+                      <>
+                        🎯 Đã chọn{' '}
+                        <strong className="text-amber-300">
+                          {selectedTargets.map((uid) => getPlayerName(uid)).join(', ')}
+                        </strong>{' '}
+                        <span className="text-slate-400">
+                          (bấm thẻ cùng phe để đổi, bấm thẻ khác phe để chọn thêm, bấm lại thẻ đang chọn để bỏ chọn)
+                        </span>
+                      </>
+                    ) : (
+                      <span>
+                        👆 Chọn trực tiếp trên thẻ như Thần Tình Yêu: 1 người phe Dân (cắn cùng Sói) và/hoặc 1 Sói đồng bọn (săn ẩn).
+                      </span>
+                    )
                   ) : selectedTargets.length > 0 ? (
                     <>
                       🎯 Đang chọn:{' '}

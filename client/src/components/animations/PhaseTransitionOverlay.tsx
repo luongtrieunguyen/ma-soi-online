@@ -63,48 +63,43 @@ function collectLockedActionEffects(
   rs: SanitizedRoomState,
 ): Array<{ kind: RoleActionEffectKind; targetUserId: string }> {
   const prompt = rs.nightPrompt;
-  if (!prompt) return [];
   const items: Array<{ kind: RoleActionEffectKind; targetUserId: string }> = [];
-  const mode = prompt.selectedActionMode ?? prompt.actionModes?.[0]?.id ?? null;
+  const mode = prompt?.selectedActionMode ?? prompt?.actionModes?.[0]?.id ?? null;
 
-  if (prompt.roleId === 'seer' || (prompt.roleId === 'wolf_seer' && mode === 'wolf_seer_inspect')) {
-    if (prompt.selectedTargetIds[0]) {
-      items.push({ kind: 'seer', targetUserId: prompt.selectedTargetIds[0] });
+  if (prompt) {
+    if (prompt.roleId === 'seer' || (prompt.roleId === 'wolf_seer' && mode === 'wolf_seer_inspect')) {
+      if (prompt.selectedTargetIds[0]) {
+        items.push({ kind: 'seer', targetUserId: prompt.selectedTargetIds[0] });
+      }
+    } else if (prompt.roleId === 'hunter') {
+      if (prompt.selectedTargetIds[0]) {
+        items.push({ kind: 'hunter', targetUserId: prompt.selectedTargetIds[0] });
+      }
+    } else if (
+      prompt.roleId === 'bodyguard' ||
+      (prompt.roleId === 'guardian_wolf' && mode === 'guardian_wolf_protect')
+    ) {
+      if (prompt.selectedTargetIds[0]) {
+        items.push({ kind: 'bodyguard', targetUserId: prompt.selectedTargetIds[0] });
+      }
+    } else if (prompt.roleId === 'witch') {
+      const healTarget = prompt.witchHealTargetId ?? prompt.bittenVictimId;
+      if (prompt.witchHealSelected && healTarget) {
+        items.push({ kind: 'witch_heal', targetUserId: healTarget });
+      }
+      if (prompt.selectedTargetIds[0]) {
+        items.push({ kind: 'witch_poison', targetUserId: prompt.selectedTargetIds[0] });
+      }
     }
-  } else if (prompt.roleId === 'hunter') {
-    if (prompt.selectedTargetIds[0]) {
-      items.push({ kind: 'hunter', targetUserId: prompt.selectedTargetIds[0] });
-    }
-  } else if (
-    prompt.roleId === 'bodyguard' ||
-    (prompt.roleId === 'guardian_wolf' && mode === 'guardian_wolf_protect')
-  ) {
-    if (prompt.selectedTargetIds[0]) {
-      items.push({ kind: 'bodyguard', targetUserId: prompt.selectedTargetIds[0] });
-    }
-  } else if (prompt.roleId === 'witch') {
-    const healTarget = prompt.witchHealTargetId ?? prompt.bittenVictimId;
-    if (prompt.witchHealSelected && healTarget) {
-      items.push({ kind: 'witch_heal', targetUserId: healTarget });
-    }
-    if (prompt.selectedTargetIds[0]) {
-      items.push({ kind: 'witch_poison', targetUserId: prompt.selectedTargetIds[0] });
-    }
-  } else if (prompt.roleId === 'lone_wolf') {
-    for (const targetId of prompt.selectedTargetIds) {
-      items.push({ kind: 'werewolf', targetUserId: targetId });
-    }
-    if (prompt.loneWolfHuntTargetId) {
+
+    if (prompt.roleId === 'lone_wolf' && prompt.loneWolfHuntTargetId) {
       items.push({ kind: 'werewolf', targetUserId: prompt.loneWolfHuntTargetId });
     }
-  } else if (
-    rs.myFaction === 'WEREWOLF' &&
-    mode !== 'nightmare_mute' &&
-    mode !== 'skip'
-  ) {
-    for (const targetId of prompt.selectedTargetIds) {
-      items.push({ kind: 'werewolf', targetUserId: targetId });
-    }
+  }
+
+  // Cắn chung của bầy Sói chỉ hiện duy nhất 1 hiệu ứng vào người có > 50% số phiếu Sói; hòa/không thống nhất -> không hiện.
+  if ((rs.myFaction === 'WEREWOLF' || prompt?.roleId === 'lone_wolf') && rs.wolfPackLockedVictimId) {
+    items.push({ kind: 'werewolf', targetUserId: rs.wolfPackLockedVictimId });
   }
 
   return items;
@@ -205,7 +200,7 @@ export function PhaseTransitionOverlay({
 
     if (!tracked.actionLocked && now.actionLocked) {
       const batchItems =
-        sandboxActionEffects && sandboxActionEffects.length > 0
+        sandboxActionEffects !== null && sandboxActionEffects !== undefined
           ? sandboxActionEffects
           : collectLockedActionEffects(roomState);
       if (batchItems.length > 0) {

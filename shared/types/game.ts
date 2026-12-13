@@ -151,6 +151,8 @@ export interface NightActionPrompt {
     maxTargets: number;
     validTargetIds?: string[];
   }>;
+  loneWolfBitePoolIds?: string[];
+  loneWolfHuntPoolIds?: string[];
   alreadySubmitted: boolean;
   selectedTargetIds: string[];
   selectedActionMode?: string | null;
@@ -241,4 +243,5 @@ export interface SanitizedRoomState {
     kind: 'seer' | 'hunter' | 'witch_heal' | 'witch_poison' | 'bodyguard' | 'werewolf';
     targetUserId: string;
   }>;
+  wolfPackLockedVictimId?: string | null;
 }

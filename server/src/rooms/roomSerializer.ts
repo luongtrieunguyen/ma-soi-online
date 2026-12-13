@@ -224,6 +224,38 @@ function buildWolfVoteCounts(room: InternalRoomState): Record<string, number> {
   return counts;
 }
 
+export function computeWolfVictimId(room: InternalRoomState): string | null {
+  const counts = new Map<string, number>();
+  let totalWeight = 0;
+
+  for (const [wolfId, targetId] of Object.entries(room.wolfVotes)) {
+    const wolf = room.players.get(wolfId);
+    if (!wolf || !wolf.isAlive) continue;
+    if (wolf.roleId === 'wolf_seer' || wolf.roleId === 'guardian_wolf') continue;
+    const target = room.players.get(targetId);
+    if (!target || !target.isAlive) continue;
+    const weight = wolf.roleId === 'alpha_werewolf' ? 1.5 : 1;
+    totalWeight += weight;
+    counts.set(targetId, (counts.get(targetId) ?? 0) + weight);
+  }
+
+  if (totalWeight <= 0) return null;
+
+  let bestScore = 0;
+  let bestIds: string[] = [];
+  for (const [targetId, score] of counts.entries()) {
+    if (score > bestScore) {
+      bestScore = score;
+      bestIds = [targetId];
+    } else if (score === bestScore) {
+      bestIds.push(targetId);
+    }
+  }
+
+  if (bestIds.length !== 1) return null;
+  return bestScore > totalWeight / 2 ? bestIds[0]! : null;
+}
+
 type ActionEffectKind =
   | 'seer'
   | 'hunter'
@@ -268,15 +300,19 @@ function buildLockedPhaseActionEffects(
       }
       continue;
     }
-    if (isWolfPackMember(p)) {
-      if (p.nightSelectedTargets[0]) {
-        effects.push({ kind: 'werewolf', targetUserId: p.nightSelectedTargets[0] });
-      }
-      if (p.roleId === 'lone_wolf' && p.loneWolfHuntTargetId) {
-        effects.push({ kind: 'werewolf', targetUserId: p.loneWolfHuntTargetId });
-      }
+    if (p.roleId === 'lone_wolf' && p.loneWolfHuntTargetId) {
+      effects.push({ kind: 'werewolf', targetUserId: p.loneWolfHuntTargetId });
     }
   }
+
+  // Hiệu ứng Sói cắn chỉ xuất hiện trên duy nhất 1 người có > 50% số phiếu Sói; hòa/chưa quá bán thì không hiện.
+  if (room.phase === 'NIGHT_MAIN') {
+    const packVictimId = computeWolfVictimId(room);
+    if (packVictimId) {
+      effects.push({ kind: 'werewolf', targetUserId: packVictimId });
+    }
+  }
+
   return effects;
 }
 
@@ -289,6 +325,11 @@ function buildModeratorTracker(room: InternalRoomState): ModeratorNightTrackerIt
     const targetNames = player.nightSelectedTargets
       .map((id) => room.players.get(id)?.displayName ?? id)
       .join(', ');
+    const huntSuffix =
+      player.roleId === 'lone_wolf' && player.loneWolfHuntTargetId
+        ? `Săn ẩn: ${room.players.get(player.loneWolfHuntTargetId)?.displayName ?? player.loneWolfHuntTargetId}`
+        : '';
+    const summary = [targetNames, huntSuffix].filter(Boolean).join(' | ');
 
     items.push({
       userId: player.userId,
@@ -296,7 +337,7 @@ function buildModeratorTracker(room: InternalRoomState): ModeratorNightTrackerIt
       roleId: player.roleId,
       hasNightActionNow,
       isDone: player.nightActionDone,
-      selectedSummary: targetNames || (player.nightActionDone ? 'Bỏ qua' : 'Chưa chọn'),
+      selectedSummary: summary || (player.nightActionDone ? 'Bỏ qua' : 'Chưa chọn'),
     });
   }
   return items;
@@ -440,6 +481,14 @@ export function serializeRoomForUser(
     (viewer.isSpectatorModerator || (room.isSandbox && viewer.isHost))
   ) {
     state.sandboxActionEffects = buildLockedPhaseActionEffects(room);
+  }
+
+  if (
+    room.actionLocked &&
+    room.phase === 'NIGHT_MAIN' &&
+    (viewerIsWolfPack || viewer.isSpectatorModerator || (room.isSandbox && viewer.isHost))
+  ) {
+    state.wolfPackLockedVictimId = computeWolfVictimId(room);
   }
 
   if (room.phase === 'GAME_OVER' && room.gameOverSummary) {

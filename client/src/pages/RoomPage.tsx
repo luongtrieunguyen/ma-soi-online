@@ -197,7 +197,31 @@ export function RoomPage({
           ? 2
           : 1;
 
-      if (maxTargets > 0) {
+      if (prompt.roleId === 'lone_wolf' && (prompt.loneWolfHuntPoolIds?.length ?? 0) > 0) {
+        const biteId: string | null = prompt.selectedTargetIds[0] ?? null;
+        const huntId: string | null = prompt.loneWolfHuntTargetId ?? null;
+        const huntPool = prompt.loneWolfHuntPoolIds ?? [];
+        selectableTargetIds = prompt.validTargetIds;
+        selectedTargetIds = [biteId, huntId].filter((id): id is string => Boolean(id));
+        selectionTone = 'red';
+        selectionBadge = '🐺 Đã chọn';
+
+        onSelectTarget = (targetId) => {
+          let nextBite: string | null = biteId;
+          let nextHunt: string | null = huntId;
+          if (targetId === biteId) {
+            nextBite = null;
+          } else if (targetId === huntId) {
+            nextHunt = null;
+          } else if (huntPool.includes(targetId)) {
+            nextHunt = targetId;
+          } else {
+            nextBite = targetId;
+          }
+          const nextTargets = [nextBite, nextHunt].filter((id): id is string => Boolean(id));
+          onNightAction({ targetUserIds: nextTargets });
+        };
+      } else if (maxTargets > 0) {
         const isLoneWolfHunt =
           prompt.roleId === 'lone_wolf' && activeMode?.id === 'lone_wolf_hunt';
         selectableTargetIds = activeMode?.validTargetIds ?? prompt.validTargetIds;

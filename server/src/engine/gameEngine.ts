@@ -7,7 +7,11 @@ import {
 } from '../../../shared/index';
 import { getDatabaseRepository } from '../db/index';
 import { roomManager } from '../rooms/roomManager';
-import { getPlayerVoteWeight, getPlayingSeatCount } from '../rooms/roomSerializer';
+import {
+  computeWolfVictimId,
+  getPlayerVoteWeight,
+  getPlayingSeatCount,
+} from '../rooms/roomSerializer';
 import type { InternalRoomState } from '../rooms/types';
 import { voiceController } from '../voice/voiceController';
 import { resolveDeaths, type DeathEventInput } from './deathResolver';
@@ -289,6 +293,10 @@ export class GameEngine {
               scratch.whiteWolfKillTargetId = null;
             } else {
               delete room.wolfVotes[player.userId];
+              if (!payload.actionMode) {
+                player.loneWolfHuntTargetId = null;
+                scratch.whiteWolfKillTargetId = null;
+              }
             }
           } else {
             delete room.wolfVotes[player.userId];
@@ -328,8 +336,7 @@ export class GameEngine {
           player.nightActionDone = player.nightSelectedTargets.length > 0;
         } else {
           player.nightSelectedTargets = [];
-          player.nightActionDone =
-            player.roleId === 'lone_wolf' ? Boolean(player.loneWolfHuntTargetId) : false;
+          player.nightActionDone = false;
         }
         this.afterNightActionSubmitted(room, () => this.enterNightWitchOrMorning(room));
         return { ok: true };
@@ -337,12 +344,52 @@ export class GameEngine {
 
       // Nhóm Ma Sói & Biến thể Sói
       if (player.effectiveFaction === 'WEREWOLF' || player.roleId === 'lone_wolf') {
+        if (player.roleId === 'lone_wolf' && prompt.loneWolfHuntPoolIds?.length && mode !== 'lone_wolf_hunt') {
+          const bitePool = prompt.loneWolfBitePoolIds ?? [];
+          const huntPool = prompt.loneWolfHuntPoolIds;
+          const validIds = Array.from(new Set(payload.targetUserIds)).filter((id) =>
+            prompt.validTargetIds.includes(id),
+          );
+          if (validIds.length === 0) {
+            return { ok: false, error: 'Vui lòng chọn mục tiêu hợp lệ.' };
+          }
+          const biteChosen = validIds.filter((id) => bitePool.includes(id));
+          const huntChosen = validIds.filter((id) => huntPool.includes(id));
+
+          if (biteChosen.length > 0) {
+            const pickedBite = biteChosen[biteChosen.length - 1]!;
+            player.nightSelectedTargets = [pickedBite];
+            room.wolfVotes[player.userId] = pickedBite;
+          } else {
+            player.nightSelectedTargets = [];
+            delete room.wolfVotes[player.userId];
+          }
+
+          if (huntChosen.length > 0) {
+            const pickedHunt = huntChosen[huntChosen.length - 1]!;
+            player.loneWolfHuntTargetId = pickedHunt;
+            scratch.whiteWolfKillTargetId = pickedHunt;
+          } else {
+            player.loneWolfHuntTargetId = null;
+            scratch.whiteWolfKillTargetId = null;
+          }
+
+          player.nightActionMode = null;
+          player.nightActionDone = Boolean(
+            player.nightSelectedTargets.length > 0 || player.loneWolfHuntTargetId,
+          );
+          this.afterNightActionSubmitted(room, () => this.enterNightWitchOrMorning(room));
+          return { ok: true };
+        }
+
         if (player.roleId === 'lone_wolf' && mode === 'lone_wolf_hunt') {
           if (room.dayNumber < 2 || room.dayNumber % 2 !== 0) {
             return { ok: false, error: 'Chỉ có thể săn Sói đồng bọn vào đêm chẵn.' };
           }
           const huntPool =
-            prompt.actionModes?.find((m) => m.id === 'lone_wolf_hunt')?.validTargetIds ?? [];
+            prompt.loneWolfHuntPoolIds ??
+            prompt.actionModes?.find((m) => m.id === 'lone_wolf_hunt')?.validTargetIds ??
+            [];
           const pickedId = payload.targetUserIds.find((id) => huntPool.includes(id));
           if (!pickedId) {
             return { ok: false, error: 'Vui lòng chọn 1 con Sói đồng bọn hợp lệ để săn.' };
@@ -1279,35 +1326,7 @@ export class GameEngine {
   }
 
   private computeWolfVictim(room: InternalRoomState): string | null {
-    const counts = new Map<string, number>();
-    let totalWeight = 0;
-
-    for (const [wolfId, targetId] of Object.entries(room.wolfVotes)) {
-      const wolf = room.players.get(wolfId);
-      if (!wolf || !wolf.isAlive) continue;
-      if (wolf.roleId === 'wolf_seer' || wolf.roleId === 'guardian_wolf') continue;
-      const target = room.players.get(targetId);
-      if (!target || !target.isAlive) continue;
-      const weight = wolf.roleId === 'alpha_werewolf' ? 1.5 : 1;
-      totalWeight += weight;
-      counts.set(targetId, (counts.get(targetId) ?? 0) + weight);
-    }
-
-    if (totalWeight <= 0) return null;
-
-    let bestScore = 0;
-    let bestIds: string[] = [];
-    for (const [targetId, score] of counts.entries()) {
-      if (score > bestScore) {
-        bestScore = score;
-        bestIds = [targetId];
-      } else if (score === bestScore) {
-        bestIds.push(targetId);
-      }
-    }
-
-    if (bestIds.length !== 1) return null;
-    return bestScore > totalWeight / 2 ? bestIds[0]! : null;
+    return computeWolfVictimId(room);
   }
 
   private afterNightActionSubmitted(room: InternalRoomState, _onAllDone?: () => void): void {

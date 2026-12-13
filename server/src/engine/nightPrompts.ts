@@ -189,35 +189,21 @@ export function buildNightPromptForPlayer(
         )
         .map((p) => p.userId);
 
-      if (player.roleId === 'lone_wolf' && room.dayNumber >= 2 && room.dayNumber % 2 === 0) {
-        const modes: NonNullable<NightActionPrompt['actionModes']> = [
-          {
-            id: 'wolf_bite',
-            label: 'Vote cắn cùng bầy',
-            minTargets: 1,
-            maxTargets: 1,
-            validTargetIds: nonWolfIds,
-          },
-        ];
-        if (fellowWolfIds.length > 0) {
-          modes.push({
-            id: 'lone_wolf_hunt',
-            label: 'Săn Sói đồng bọn (chỉ mình bạn thấy)',
-            minTargets: 1,
-            maxTargets: 1,
-            validTargetIds: fellowWolfIds,
-          });
-        }
+      if (
+        player.roleId === 'lone_wolf' &&
+        room.dayNumber >= 2 &&
+        room.dayNumber % 2 === 0 &&
+        fellowWolfIds.length > 0
+      ) {
         return {
           roleId: 'lone_wolf',
           title: 'Sói Cô Độc - Cắn Chung & Săn Đồng Bọn',
           instruction:
-            fellowWolfIds.length > 0
-              ? 'Đêm chẵn: vừa vote cắn cùng bầy Sói, vừa có thể chọn riêng 1 con Sói đồng bọn để săn (chỉ mình bạn thấy).'
-              : 'Vote cắn nạn nhân đêm nay.',
-          actionType: 'select_one',
-          validTargetIds: nonWolfIds,
-          actionModes: modes,
+            'Đêm chẵn: chọn 1 người ngoài bầy để cắn cùng Sói và/hoặc 1 Sói đồng bọn để săn ẩn. Chọn thẻ cùng phe sẽ đổi mục tiêu phe đó; chọn lại thẻ đang chọn để bỏ chọn.',
+          actionType: 'select_two',
+          validTargetIds: [...nonWolfIds, ...fellowWolfIds],
+          loneWolfBitePoolIds: nonWolfIds,
+          loneWolfHuntPoolIds: fellowWolfIds,
           alreadySubmitted: player.nightActionDone,
           selectedTargetIds: player.nightSelectedTargets,
         };
