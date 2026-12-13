@@ -43,6 +43,7 @@ export interface InternalPlayerState {
   nightActionDone: boolean;
   nightSelectedTargets: string[];
   nightActionMode: string | null;
+  loneWolfHuntTargetId: string | null;
   nightWitchHeal: boolean;
   nightWitchHealTargetId: string | null;
   dayActionUsedToday: boolean;

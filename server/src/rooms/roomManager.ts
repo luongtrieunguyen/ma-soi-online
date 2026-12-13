@@ -81,6 +81,7 @@ export function createInitialPlayerState(params: {
     nightActionDone: false,
     nightSelectedTargets: [],
     nightActionMode: null,
+    loneWolfHuntTargetId: null,
     nightWitchHeal: false,
     nightWitchHealTargetId: null,
     dayActionUsedToday: false,
@@ -964,6 +965,7 @@ export class RoomManager {
       player.nightActionDone = false;
       player.nightSelectedTargets = [];
       player.nightActionMode = null;
+      player.loneWolfHuntTargetId = null;
       player.nightWitchHeal = false;
       player.nightWitchHealTargetId = null;
       player.dayActionUsedToday = false;

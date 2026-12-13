@@ -1,4 +1,5 @@
 import { ROLE_MAP, type SeerVerdict } from '../../../shared/index';
+import { isWolfPackMember } from '../rooms/roomSerializer';
 import type { InternalPlayerState, InternalRoomState } from '../rooms/types';
 import type { DeathEventInput } from './deathResolver';
 import { assignRoleToPlayer } from './roleDealer';
@@ -26,11 +27,8 @@ function getEffectiveSeerFactionLabel(
 
   if (target.shamanFramedTonight) return 'Phe Ma Sói';
   if (target.roleId === 'hidden_wolf') return 'Phe Dân Làng';
-  if (target.effectiveFaction === 'WEREWOLF' || target.roleId === 'lone_wolf') {
+  if (isWolfPackMember(target)) {
     return 'Phe Ma Sói';
-  }
-  if (target.effectiveFaction === 'SOLO') {
-    return 'Phe Độc Lập / Solo';
   }
   return 'Phe Dân Làng';
 }
@@ -39,9 +37,18 @@ function getEffectiveSeerFactionLabel(
 function getSeerVerdict(target: InternalPlayerState): SeerVerdict {
   if (target.shamanFramedTonight) return 'wolf';
   if (target.roleId === 'hidden_wolf') return 'villager';
-  if (target.effectiveFaction === 'WEREWOLF' || target.roleId === 'lone_wolf') return 'wolf';
-  if (target.effectiveFaction === 'SOLO') return 'solo';
+  if (isWolfPackMember(target)) return 'wolf';
   return 'villager';
+}
+
+function getWinConditionGroup(player: InternalPlayerState): string {
+  if (player.isZombie || player.roleId === 'zombie') return 'ZOMBIE';
+  if (player.isCultMember || player.roleId === 'cult_leader') return 'CULT';
+  if (player.isBanditAccomplice || player.roleId === 'bandit') return 'BANDIT';
+  if (player.roleId === 'lone_wolf') return 'LONE_WOLF';
+  if (player.effectiveFaction === 'WEREWOLF') return 'WEREWOLF';
+  if (player.effectiveFaction === 'VILLAGER') return 'VILLAGER';
+  return `SOLO:${player.roleId ?? player.userId}`;
 }
 
 function consumeCharge(player: InternalPlayerState, key: string): boolean {
@@ -180,7 +187,7 @@ export function resolveNightMainEffects(room: InternalRoomState): NightMainEffec
       const t1 = room.players.get(p.nightSelectedTargets[0]!);
       const t2 = room.players.get(p.nightSelectedTargets[1]!);
       if (t1 && t2) {
-        const same = t1.effectiveFaction === t2.effectiveFaction;
+        const same = getWinConditionGroup(t1) === getWinConditionGroup(t2);
         p.privateNotices.push(
           `🔍 Đêm ${room.dayNumber}: ${t1.displayName} và ${t2.displayName} ${
             same ? 'CÙNG PHE' : 'KHÁC PHE'

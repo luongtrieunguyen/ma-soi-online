@@ -37,8 +37,8 @@ export interface MyDeathInfo {
   seq: number;
 }
 
-/** Kết quả soi của Tiên Tri: wolf = phe Sói, villager = phe Dân, solo = phe độc lập */
-export type SeerVerdict = 'wolf' | 'villager' | 'solo';
+/** Kết quả soi của Tiên Tri: wolf = phe Sói, villager = phe Dân */
+export type SeerVerdict = 'wolf' | 'villager';
 
 export interface SeerHistoryEntry {
   night: number;
@@ -105,6 +105,7 @@ export interface RoomPlayerView {
   micEndsAt: number | null;
   voteCount: number;
   votedForUserId: string | null;
+  wolfVoteCount?: number; // Chỉ bầy Sói và Quản trò thấy vào ban đêm
   // Các trường nhạy cảm chỉ được server điền nếu người xem có quyền
   revealedRoleId?: string;
   isWolfTeammate?: boolean;
@@ -143,10 +144,17 @@ export interface NightActionPrompt {
   healableVictimIds?: string[]; // Danh sách nạn nhân Phù Thủy được phép cứu
   canUseHeal?: boolean;
   canUsePoison?: boolean;
-  actionModes?: Array<{ id: string; label: string; minTargets: number; maxTargets: number }>;
+  actionModes?: Array<{
+    id: string;
+    label: string;
+    minTargets: number;
+    maxTargets: number;
+    validTargetIds?: string[];
+  }>;
   alreadySubmitted: boolean;
   selectedTargetIds: string[];
   selectedActionMode?: string | null;
+  loneWolfHuntTargetId?: string | null;
   witchHealSelected?: boolean;
   witchHealTargetId?: string | null;
   chosenFaction?: FactionWinId | null;
@@ -229,4 +237,8 @@ export interface SanitizedRoomState {
   sandboxViewingNpcId?: string | null;
   sandboxPerspectiveState?: SanitizedRoomState | null;
   sandboxNpcs?: SandboxNpcSummary[];
+  sandboxActionEffects?: Array<{
+    kind: 'seer' | 'hunter' | 'witch_heal' | 'witch_poison' | 'bodyguard' | 'werewolf';
+    targetUserId: string;
+  }>;
 }

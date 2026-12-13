@@ -151,6 +151,12 @@ export function checkWinCondition(
   }
 
   // 7. So sánh Phe Sói vs Phe Dân & Thế lực Solo đang sống
+  const alivePackWolves = alivePlayers.filter(
+    (p) => p.effectiveFaction === 'WEREWOLF' && p.roleId !== 'lone_wolf',
+  );
+  const aliveLoneWolves = alivePlayers.filter(
+    (p) => p.roleId === 'lone_wolf' && p.effectiveFaction === 'SOLO',
+  );
   const aliveWolves = alivePlayers.filter(
     (p) => p.effectiveFaction === 'WEREWOLF' || p.roleId === 'lone_wolf',
   );
@@ -160,6 +166,22 @@ export function checkWinCondition(
   const aliveSoloThreats = alivePlayers.filter(
     (p) => p.roleId && SOLO_KILLER_ROLES.has(p.roleId),
   );
+  const aliveOtherSoloThreats = aliveSoloThreats.filter((p) => p.roleId !== 'lone_wolf');
+
+  if (
+    aliveLoneWolves.length === 1 &&
+    alivePackWolves.length === 0 &&
+    aliveOtherSoloThreats.length === 0 &&
+    aliveNonWolves.length <= 1
+  ) {
+    const lone = aliveLoneWolves[0]!;
+    return {
+      hasWinner: true,
+      winningFaction: 'SOLO',
+      reason: `${lone.displayName} (Sói Cô Độc) đã tiêu diệt toàn bộ bầy Sói khác và đánh bại phe Dân để chiến thắng độc lập!`,
+      winnerUserIds: [lone.userId],
+    };
+  }
 
   if (aliveWolves.length === 0 && aliveSoloThreats.length === 0) {
     const villagerWinners = allPlayers

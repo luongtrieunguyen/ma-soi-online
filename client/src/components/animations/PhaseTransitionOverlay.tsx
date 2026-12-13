@@ -27,6 +27,10 @@ type QueuedScene =
   | { kind: 'morning' }
   | { kind: 'death'; cause: DeathCause; dayNumber: number }
   | { kind: 'roleEffect'; effectKind: RoleActionEffectKind; targetUserId: string }
+  | {
+      kind: 'roleEffectBatch';
+      items: Array<{ kind: RoleActionEffectKind; targetUserId: string }>;
+    }
   | { kind: 'seerReveal'; targetUserId: string; verdict: SeerVerdict };
 
 interface QueueItem {
@@ -86,8 +90,15 @@ function collectLockedActionEffects(
     if (prompt.selectedTargetIds[0]) {
       items.push({ kind: 'witch_poison', targetUserId: prompt.selectedTargetIds[0] });
     }
+  } else if (prompt.roleId === 'lone_wolf') {
+    for (const targetId of prompt.selectedTargetIds) {
+      items.push({ kind: 'werewolf', targetUserId: targetId });
+    }
+    if (prompt.loneWolfHuntTargetId) {
+      items.push({ kind: 'werewolf', targetUserId: prompt.loneWolfHuntTargetId });
+    }
   } else if (
-    (rs.myFaction === 'WEREWOLF' || prompt.roleId === 'lone_wolf') &&
+    rs.myFaction === 'WEREWOLF' &&
     mode !== 'nightmare_mute' &&
     mode !== 'skip'
   ) {
@@ -106,8 +117,50 @@ const AUTO_CLOSE_MS: Record<QueuedScene['kind'], number | null> = {
   morning: PHASE_ANIMATION_MS.morningReveal - 500,
   death: 9000,
   roleEffect: null,
+  roleEffectBatch: null,
   seerReveal: null,
 };
+
+function RoleEffectBatchOverlay({
+  items,
+  reduceMotion,
+  onDone,
+}: {
+  items: Array<{ kind: RoleActionEffectKind; targetUserId: string }>;
+  reduceMotion: boolean;
+  onDone: () => void;
+}) {
+  const [doneCount, setDoneCount] = useState(0);
+  const handleOneDone = useCallback(() => {
+    setDoneCount((prev) => prev + 1);
+  }, []);
+
+  useEffect(() => {
+    if (doneCount >= items.length) {
+      onDone();
+    }
+  }, [doneCount, items.length, onDone]);
+
+  useEffect(() => {
+    const fallback = window.setTimeout(onDone, reduceMotion ? 1100 : 2400);
+    return () => window.clearTimeout(fallback);
+  }, [reduceMotion, onDone]);
+
+  return (
+    <>
+      {items.map((item, idx) => (
+        <RoleTargetEffect
+          key={`${item.kind}-${item.targetUserId}-${idx}`}
+          kind={item.kind}
+          targetUserId={item.targetUserId}
+          reduceMotion={reduceMotion}
+          shouldScroll={idx === 0}
+          onDone={handleOneDone}
+        />
+      ))}
+    </>
+  );
+}
 
 let nextId = 1;
 
@@ -118,11 +171,13 @@ export interface TriggeredRoleEffectBatch {
 
 interface PhaseTransitionOverlayProps {
   roomState: SanitizedRoomState;
+  sandboxActionEffects?: Array<{ kind: RoleActionEffectKind; targetUserId: string }> | null;
   triggeredEffects?: TriggeredRoleEffectBatch | null;
 }
 
 export function PhaseTransitionOverlay({
   roomState,
+  sandboxActionEffects = null,
   triggeredEffects = null,
 }: PhaseTransitionOverlayProps) {
   const reduceMotion = useReducedMotion() ?? false;
@@ -149,11 +204,14 @@ export function PhaseTransitionOverlay({
     let deathScene: QueuedScene | null = null;
 
     if (!tracked.actionLocked && now.actionLocked) {
-      for (const item of collectLockedActionEffects(roomState)) {
+      const batchItems =
+        sandboxActionEffects && sandboxActionEffects.length > 0
+          ? sandboxActionEffects
+          : collectLockedActionEffects(roomState);
+      if (batchItems.length > 0) {
         add.push({
-          kind: 'roleEffect',
-          effectKind: item.kind,
-          targetUserId: item.targetUserId,
+          kind: 'roleEffectBatch',
+          items: batchItems,
         });
       }
     }
@@ -268,6 +326,14 @@ export function PhaseTransitionOverlay({
           key={current.id}
           kind={scene.effectKind}
           targetUserId={scene.targetUserId}
+          reduceMotion={reduceMotion}
+          onDone={finishCurrent}
+        />
+      )}
+      {current && scene?.kind === 'roleEffectBatch' && (
+        <RoleEffectBatchOverlay
+          key={current.id}
+          items={scene.items}
           reduceMotion={reduceMotion}
           onDone={finishCurrent}
         />

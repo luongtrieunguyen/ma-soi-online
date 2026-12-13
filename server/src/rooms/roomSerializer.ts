@@ -10,6 +10,16 @@ import {
 import { buildDayPromptForPlayer, buildNightPromptForPlayer } from '../engine/nightPrompts';
 import type { InternalPlayerState, InternalRoomState } from './types';
 
+export function isWolfPackMember(player: InternalPlayerState): boolean {
+  return (
+    player.effectiveFaction === 'WEREWOLF' ||
+    (player.roleId === 'lone_wolf' &&
+      !player.isZombie &&
+      !player.isCultMember &&
+      !player.isBanditAccomplice)
+  );
+}
+
 export function isNightPhase(phase: InternalRoomState['phase']): boolean {
   return phase === 'NIGHT_SETUP' || phase === 'NIGHT_MAIN' || phase === 'NIGHT_WITCH';
 }
@@ -105,7 +115,7 @@ export function getAllowedChatChannelsForPlayer(
 
   // Người chơi còn sống vào Ban Đêm: TẮT chat chung, chỉ mở kênh đặc biệt
   if (isNightPhase(room.phase)) {
-    if (viewer.effectiveFaction === 'WEREWOLF') {
+    if (isWolfPackMember(viewer)) {
       channels.push('werewolf');
     }
     if (viewer.nightChatGroup && viewer.nightChatGroup !== 'werewolf') {
@@ -171,13 +181,6 @@ function canViewerSeePlayerRole(
   if (!viewer.isAlive && room.settings.revealRolesToDead) {
     return true;
   }
-  // Bầy Sói thấy nhau (trừ Bán Sói chưa hóa Sói)
-  if (
-    viewer.effectiveFaction === 'WEREWOLF' &&
-    target.effectiveFaction === 'WEREWOLF'
-  ) {
-    return true;
-  }
   return false;
 }
 
@@ -208,6 +211,73 @@ function buildVoteCounts(room: InternalRoomState): Record<string, number> {
     counts[player.votedForUserId] = (counts[player.votedForUserId] ?? 0) + weight;
   }
   return counts;
+}
+
+function buildWolfVoteCounts(room: InternalRoomState): Record<string, number> {
+  const counts: Record<string, number> = {};
+  if (room.phase !== 'NIGHT_MAIN') return counts;
+  for (const [wolfId, targetId] of Object.entries(room.wolfVotes)) {
+    const wolf = room.players.get(wolfId);
+    if (!wolf || !wolf.isAlive) continue;
+    counts[targetId] = (counts[targetId] ?? 0) + 1;
+  }
+  return counts;
+}
+
+type ActionEffectKind =
+  | 'seer'
+  | 'hunter'
+  | 'witch_heal'
+  | 'witch_poison'
+  | 'bodyguard'
+  | 'werewolf';
+
+function buildLockedPhaseActionEffects(
+  room: InternalRoomState,
+): Array<{ kind: ActionEffectKind; targetUserId: string }> {
+  const effects: Array<{ kind: ActionEffectKind; targetUserId: string }> = [];
+  for (const p of room.players.values()) {
+    if (p.isSpectatorModerator || p.isSpectator || !p.isAlive || !p.roleId) continue;
+    const prompt = buildNightPromptForPlayer(room, p);
+    if (!prompt) continue;
+
+    if (p.roleId === 'seer' || p.roleId === 'wolf_seer') {
+      if (p.nightSelectedTargets[0]) {
+        effects.push({ kind: 'seer', targetUserId: p.nightSelectedTargets[0] });
+      }
+      continue;
+    }
+    if (p.roleId === 'hunter') {
+      if (p.nightSelectedTargets[0]) {
+        effects.push({ kind: 'hunter', targetUserId: p.nightSelectedTargets[0] });
+      }
+      continue;
+    }
+    if (p.roleId === 'bodyguard' || p.roleId === 'guardian_wolf') {
+      if (p.nightSelectedTargets[0]) {
+        effects.push({ kind: 'bodyguard', targetUserId: p.nightSelectedTargets[0] });
+      }
+      continue;
+    }
+    if (p.roleId === 'witch' && room.phase === 'NIGHT_WITCH') {
+      if (p.nightWitchHeal && p.nightWitchHealTargetId) {
+        effects.push({ kind: 'witch_heal', targetUserId: p.nightWitchHealTargetId });
+      }
+      if (p.nightSelectedTargets[0]) {
+        effects.push({ kind: 'witch_poison', targetUserId: p.nightSelectedTargets[0] });
+      }
+      continue;
+    }
+    if (isWolfPackMember(p)) {
+      if (p.nightSelectedTargets[0]) {
+        effects.push({ kind: 'werewolf', targetUserId: p.nightSelectedTargets[0] });
+      }
+      if (p.roleId === 'lone_wolf' && p.loneWolfHuntTargetId) {
+        effects.push({ kind: 'werewolf', targetUserId: p.loneWolfHuntTargetId });
+      }
+    }
+  }
+  return effects;
 }
 
 function buildModeratorTracker(room: InternalRoomState): ModeratorNightTrackerItem[] | undefined {
@@ -248,6 +318,9 @@ export function serializeRoomForUser(
     ? {
         ...rawNightPrompt,
         selectedActionMode: rawNightPrompt.selectedActionMode ?? viewer.nightActionMode,
+        ...(rawNightPrompt.roleId === 'lone_wolf'
+          ? { loneWolfHuntTargetId: viewer.loneWolfHuntTargetId }
+          : {}),
         witchHealSelected: rawNightPrompt.witchHealSelected ?? viewer.nightWitchHeal,
         witchHealTargetId:
           rawNightPrompt.witchHealTargetId ?? viewer.nightWitchHealTargetId,
@@ -259,14 +332,16 @@ export function serializeRoomForUser(
     : null;
 
   const voteCounts = buildVoteCounts(room);
+  const viewerCanSeeWolfVotes =
+    room.phase === 'NIGHT_MAIN' && (isWolfPackMember(viewer) || viewer.isSpectatorModerator);
+  const wolfVoteCounts = viewerCanSeeWolfVotes ? buildWolfVoteCounts(room) : {};
+  const viewerIsWolfPack = isWolfPackMember(viewer);
   const players: RoomPlayerView[] = Array.from(room.players.values())
     .sort((a, b) => a.seatNumber - b.seatNumber)
     .map((p) => {
       const canSeeRole = canViewerSeePlayerRole(room, viewer, p);
       const isWolfTeammate =
-        viewer.effectiveFaction === 'WEREWOLF' &&
-        p.effectiveFaction === 'WEREWOLF' &&
-        p.userId !== viewer.userId;
+        viewerIsWolfPack && isWolfPackMember(p) && p.userId !== viewer.userId;
       const isLoverPartner =
         Boolean(viewer.loverPartnerUserId) && viewer.loverPartnerUserId === p.userId;
 
@@ -284,6 +359,9 @@ export function serializeRoomForUser(
         isMicOn: p.isMicOn,
         micEndsAt: p.micEndsAt,
         voteCount: voteCounts[p.userId] ?? 0,
+        ...(viewerCanSeeWolfVotes && (wolfVoteCounts[p.userId] ?? 0) > 0
+          ? { wolfVoteCount: wolfVoteCounts[p.userId] }
+          : {}),
         votedForUserId: p.votedForUserId,
       };
 
@@ -353,6 +431,15 @@ export function serializeRoomForUser(
   if (viewer.isSpectatorModerator) {
     const tracker = buildModeratorTracker(room);
     if (tracker) state.moderatorTracker = tracker;
+  }
+
+  if (
+    !options?.skipSandboxBundle &&
+    room.actionLocked &&
+    isNightPhase(room.phase) &&
+    (viewer.isSpectatorModerator || (room.isSandbox && viewer.isHost))
+  ) {
+    state.sandboxActionEffects = buildLockedPhaseActionEffects(room);
   }
 
   if (room.phase === 'GAME_OVER' && room.gameOverSummary) {

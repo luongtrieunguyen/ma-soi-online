@@ -343,7 +343,6 @@ export function AdminStudioTab({
                 >
                   <option value="wolf">Phe Ma Sói (wolf)</option>
                   <option value="villager">Phe Dân Làng (villager)</option>
-                  <option value="solo">Phe Solo (solo)</option>
                 </select>
               </div>
 

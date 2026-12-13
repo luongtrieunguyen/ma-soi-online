@@ -198,25 +198,33 @@ export function RoomPage({
           : 1;
 
       if (maxTargets > 0) {
-        selectableTargetIds = prompt.validTargetIds;
-        selectedTargetIds = prompt.selectedTargetIds;
+        const isLoneWolfHunt =
+          prompt.roleId === 'lone_wolf' && activeMode?.id === 'lone_wolf_hunt';
+        selectableTargetIds = activeMode?.validTargetIds ?? prompt.validTargetIds;
+        selectedTargetIds = isLoneWolfHunt
+          ? prompt.loneWolfHuntTargetId
+            ? [prompt.loneWolfHuntTargetId]
+            : []
+          : prompt.selectedTargetIds;
         const isWolfBite =
           (effectiveState.myFaction === 'WEREWOLF' || prompt.roleId === 'lone_wolf') &&
           activeMode?.id !== 'wolf_seer_inspect' &&
           activeMode?.id !== 'guardian_wolf_protect';
         selectionTone = isWolfBite ? 'red' : 'indigo';
-        selectionBadge = isWolfBite
-          ? '🐺 Cắn'
-          : prompt.roleId === 'seer' || activeMode?.id === 'wolf_seer_inspect'
-            ? '🔮 Soi'
-            : prompt.roleId === 'bodyguard' || activeMode?.id === 'guardian_wolf_protect'
-              ? '🛡️ Bảo vệ'
-              : prompt.roleId === 'hunter'
-                ? '🎯 Ngắm'
-                : '✓ Đã chọn';
+        selectionBadge = isLoneWolfHunt
+          ? '🩸 Săn Sói'
+          : isWolfBite
+            ? '🐺 Cắn'
+            : prompt.roleId === 'seer' || activeMode?.id === 'wolf_seer_inspect'
+              ? '🔮 Soi'
+              : prompt.roleId === 'bodyguard' || activeMode?.id === 'guardian_wolf_protect'
+                ? '🛡️ Bảo vệ'
+                : prompt.roleId === 'hunter'
+                  ? '🎯 Ngắm'
+                  : '✓ Đã chọn';
 
         onSelectTarget = (targetId) => {
-          const prev = prompt.selectedTargetIds;
+          const prev = selectedTargetIds;
           let next: string[];
           if (prev.includes(targetId)) {
             next = prev.filter((id) => id !== targetId);
@@ -384,7 +392,10 @@ export function RoomPage({
       </div>
 
       {/* Hiệu ứng chuyển pha: phát bài, trời tối, trời sáng, người chết, thảo luận/bỏ phiếu */}
-      <PhaseTransitionOverlay roomState={effectiveState} />
+      <PhaseTransitionOverlay
+        roomState={effectiveState}
+        sandboxActionEffects={roomState.sandboxActionEffects ?? null}
+      />
       <SoundToggle />
 
       <RoleDetailModal

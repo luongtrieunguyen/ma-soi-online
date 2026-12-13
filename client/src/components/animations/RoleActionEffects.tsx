@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { motion } from 'framer-motion';
-import { CircleHelp, ThumbsDown, ThumbsUp } from 'lucide-react';
+import { ThumbsDown, ThumbsUp } from 'lucide-react';
 import type { SeerVerdict } from '@shared/index';
 
 export type RoleActionEffectKind =
@@ -19,7 +19,11 @@ interface Rect {
 }
 
 /** Tìm thẻ người chơi (PlayerGrid gắn data-player-card), cuộn tới rồi đo vị trí trên màn hình */
-function useCardRect(targetUserId: string, onMissing: () => void): Rect | null {
+function useCardRect(
+  targetUserId: string,
+  onMissing: () => void,
+  shouldScroll = true,
+): Rect | null {
   const [rect, setRect] = useState<Rect | null>(null);
 
   useEffect(() => {
@@ -28,13 +32,22 @@ function useCardRect(targetUserId: string, onMissing: () => void): Rect | null {
       const t = window.setTimeout(onMissing, 0);
       return () => window.clearTimeout(t);
     }
-    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    const t = window.setTimeout(() => {
+    if (shouldScroll) {
+      el.scrollIntoView({ behavior: 'auto', block: 'nearest' });
+    }
+    const measure = () => {
       const r = el.getBoundingClientRect();
       setRect({ x: r.left, y: r.top, w: r.width, h: r.height });
-    }, 450);
-    return () => window.clearTimeout(t);
-  }, [targetUserId, onMissing]);
+    };
+    const t = window.setTimeout(measure, 100);
+    window.addEventListener('scroll', measure, { passive: true });
+    window.addEventListener('resize', measure, { passive: true });
+    return () => {
+      window.clearTimeout(t);
+      window.removeEventListener('scroll', measure);
+      window.removeEventListener('resize', measure);
+    };
+  }, [targetUserId, onMissing, shouldScroll]);
 
   return rect;
 }
@@ -244,6 +257,7 @@ export interface RoleTargetEffectProps {
   kind: RoleActionEffectKind;
   targetUserId: string;
   reduceMotion: boolean;
+  shouldScroll?: boolean;
   onDone: () => void;
 }
 
@@ -252,14 +266,15 @@ export function RoleTargetEffect({
   kind,
   targetUserId,
   reduceMotion,
+  shouldScroll = true,
   onDone,
 }: RoleTargetEffectProps) {
-  const rect = useCardRect(targetUserId, onDone);
+  const rect = useCardRect(targetUserId, onDone, shouldScroll);
   const cfg = EFFECT_CONFIG[kind];
 
   useEffect(() => {
     if (!rect) return;
-    const t = window.setTimeout(onDone, reduceMotion ? 900 : 2300);
+    const t = window.setTimeout(onDone, reduceMotion ? 850 : 2050);
     return () => window.clearTimeout(t);
   }, [rect, reduceMotion, onDone]);
 
@@ -363,7 +378,6 @@ interface SeerRevealEffectProps {
 const VERDICT_STYLE: Record<SeerVerdict, { bg: string; text: string }> = {
   wolf: { bg: '#ef4444', text: 'là phe SÓI' },
   villager: { bg: '#22c55e', text: 'là phe DÂN' },
-  solo: { bg: '#a855f7', text: 'là phe ĐỘC LẬP' },
 };
 
 /** Kết quả soi: 👍 đỏ (Sói) / 👎 xanh lá (Dân) bật lên trên thẻ người bị soi */
@@ -384,7 +398,7 @@ export function SeerRevealEffect({
 
   if (!rect) return null;
   const style = VERDICT_STYLE[verdict];
-  const Icon = verdict === 'wolf' ? ThumbsUp : verdict === 'villager' ? ThumbsDown : CircleHelp;
+  const Icon = verdict === 'wolf' ? ThumbsUp : ThumbsDown;
   const cx = rect.x + rect.w / 2;
   const cy = rect.y + rect.h / 2;
 

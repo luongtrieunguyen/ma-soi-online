@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import {
-  CircleHelp,
   Crown,
   Eye,
   Heart,
@@ -257,6 +256,16 @@ export function PlayerGrid({
                 }`}
               >
                 Đồng bọn Sói
+              </span>
+            )}
+            {(player.wolfVoteCount ?? 0) > 0 && (
+              <span
+                title="Số Sói đang chọn cắn"
+                className={`rounded-lg px-2 py-0.5 text-[10px] font-bold ${
+                  isDay ? 'bg-rose-100 text-rose-700' : 'bg-rose-500/25 text-rose-200'
+                }`}
+              >
+                🐺 {player.wolfVoteCount}
               </span>
             )}
             {player.isLoverPartner && (
@@ -598,7 +607,7 @@ export function PlayerGrid({
   );
 }
 
-/** 👍 đỏ = phe Sói · 👎 xanh lá = phe Dân · ? tím = phe độc lập */
+/** 👍 đỏ = phe Sói · 👎 xanh lá = phe Dân */
 function SeerVerdictBadge({ verdict }: { verdict: SeerVerdict }) {
   if (verdict === 'wolf') {
     return (
@@ -607,16 +616,9 @@ function SeerVerdictBadge({ verdict }: { verdict: SeerVerdict }) {
       </span>
     );
   }
-  if (verdict === 'villager') {
-    return (
-      <span title="Tiên Tri soi: phe Dân" className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-2 py-0.5 text-[10px] font-bold text-white">
-        <ThumbsDown className="h-3 w-3" /> Dân
-      </span>
-    );
-  }
   return (
-    <span title="Tiên Tri soi: phe độc lập" className="inline-flex items-center gap-1 rounded-lg bg-purple-500 px-2 py-0.5 text-[10px] font-bold text-white">
-      <CircleHelp className="h-3 w-3" /> Độc lập
+    <span title="Tiên Tri soi: phe Dân" className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-2 py-0.5 text-[10px] font-bold text-white">
+      <ThumbsDown className="h-3 w-3" /> Dân
     </span>
   );
 }

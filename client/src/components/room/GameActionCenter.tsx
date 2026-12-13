@@ -76,7 +76,13 @@ export function GameActionCenter({
     : prompt?.actionType === 'select_two'
       ? 2
       : 1;
-  const selectedTargets = prompt?.selectedTargetIds ?? [];
+  const isLoneWolfHuntMode =
+    prompt?.roleId === 'lone_wolf' && activeModeObj?.id === 'lone_wolf_hunt';
+  const selectedTargets = isLoneWolfHuntMode
+    ? prompt?.loneWolfHuntTargetId
+      ? [prompt.loneWolfHuntTargetId]
+      : []
+    : (prompt?.selectedTargetIds ?? []);
 
   const getPlayerName = (userId: string | null | undefined) =>
     roomState.players.find((p) => p.userId === userId)?.displayName ?? 'Không rõ';
@@ -488,6 +494,14 @@ export function GameActionCenter({
                 <div className="flex flex-wrap gap-2">
                   {prompt.actionModes.map((mode) => {
                     const isActive = (activeModeObj?.id ?? '') === mode.id;
+                    const preservedTargetsForLoneWolf =
+                      prompt.roleId === 'lone_wolf'
+                        ? mode.id === 'lone_wolf_hunt'
+                          ? prompt.loneWolfHuntTargetId
+                            ? [prompt.loneWolfHuntTargetId]
+                            : []
+                          : prompt.selectedTargetIds
+                        : [];
                     return (
                       <button
                         key={mode.id}
@@ -495,7 +509,7 @@ export function GameActionCenter({
                         disabled={isLocked}
                         onClick={() =>
                           onNightAction({
-                            targetUserIds: [],
+                            targetUserIds: preservedTargetsForLoneWolf,
                             actionMode: mode.id,
                           })
                         }
@@ -509,6 +523,25 @@ export function GameActionCenter({
                       </button>
                     );
                   })}
+                </div>
+              )}
+
+              {prompt.roleId === 'lone_wolf' && (prompt.selectedTargetIds.length > 0 || prompt.loneWolfHuntTargetId) && (
+                <div className="flex flex-wrap gap-3 rounded-xl border border-red-400/25 bg-red-950/25 px-3 py-1.5 text-[11px] text-rose-200">
+                  <span>
+                    🐺 Cắn cùng bầy:{' '}
+                    <strong>
+                      {prompt.selectedTargetIds[0] ? getPlayerName(prompt.selectedTargetIds[0]) : 'Chưa chọn'}
+                    </strong>
+                  </span>
+                  {prompt.actionModes?.some((m) => m.id === 'lone_wolf_hunt') && (
+                    <span>
+                      🩸 Săn đồng bọn (ẩn):{' '}
+                      <strong>
+                        {prompt.loneWolfHuntTargetId ? getPlayerName(prompt.loneWolfHuntTargetId) : 'Chưa chọn'}
+                      </strong>
+                    </span>
+                  )}
                 </div>
               )}
 

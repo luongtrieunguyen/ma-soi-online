@@ -6,7 +6,11 @@ import type {
   ClientToServerEvents,
   ServerToClientEvents,
 } from '../../../shared/index';
-import { getAllowedChatChannelsForPlayer, isNightPhase } from '../rooms/roomSerializer';
+import {
+  getAllowedChatChannelsForPlayer,
+  isNightPhase,
+  isWolfPackMember,
+} from '../rooms/roomSerializer';
 import type { InternalPlayerState, InternalRoomState } from '../rooms/types';
 
 export interface SendChatInput {
@@ -32,7 +36,7 @@ export function canPlayerSeeMessage(
     case 'dead':
       return !viewer.isAlive;
     case 'werewolf': {
-      const isWolf = viewer.effectiveFaction === 'WEREWOLF';
+      const isWolf = isWolfPackMember(viewer);
       const isPeekingGirl =
         viewer.roleId === 'little_girl' && viewer.isAlive && room.dayNumber >= 2;
       return isWolf || isPeekingGirl;
@@ -102,7 +106,7 @@ export function handleSendChat(
   let nightGroup: ChatMessage['nightGroup'];
 
   if (channel === 'werewolf') {
-    if (!sender.isSpectatorModerator && sender.effectiveFaction !== 'WEREWOLF') {
+    if (!sender.isSpectatorModerator && !isWolfPackMember(sender)) {
       return { ok: false, error: 'Chỉ Ma Sói mới được nhắn trong kênh Sói.' };
     }
     if (sender.isSpectatorModerator) {
