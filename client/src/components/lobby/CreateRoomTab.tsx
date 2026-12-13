@@ -43,7 +43,7 @@ export function CreateRoomTab({ onCreateRoom, creating, error }: CreateRoomTabPr
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-slate-400">
-                Khán giả tối đa (0–10)
+                Khán giả tối đa
               </label>
               <input
                 type="number"
@@ -107,9 +107,9 @@ export function CreateRoomTab({ onCreateRoom, creating, error }: CreateRoomTabPr
                 }`}
               >
                 <div className="text-xs font-bold">Quản trò tự động</div>
-                <div className="mt-1 text-[11px] text-slate-400">
+                {/* <div className="mt-1 text-[11px] text-slate-400">
                   Hệ thống tự đếm giờ; Chủ phòng được phát bài chơi cùng mọi người.
-                </div>
+                </div> */}
               </button>
               <button
                 type="button"
@@ -121,9 +121,9 @@ export function CreateRoomTab({ onCreateRoom, creating, error }: CreateRoomTabPr
                 }`}
               >
                 <div className="text-xs font-bold">Quản trò đứng ngoài</div>
-                <div className="mt-1 text-[11px] text-slate-400">
+                {/* <div className="mt-1 text-[11px] text-slate-400">
                   Xem toàn bộ role, ai xong việc ban đêm, chat 1vs1 và tự bấm sáng/tối.
-                </div>
+                </div> */}
               </button>
             </div>
           </div>
@@ -180,7 +180,7 @@ export function CreateRoomTab({ onCreateRoom, creating, error }: CreateRoomTabPr
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs text-slate-400">Pha Đêm / Sói (s)</label>
+              <label className="mb-1 block text-xs text-slate-400">Pha Chính(s)</label>
               <input
                 type="number"
                 min={15}
@@ -336,7 +336,7 @@ export function CreateRoomTab({ onCreateRoom, creating, error }: CreateRoomTabPr
                   ),
                   postGameDurationSec: Math.min(
                     300,
-                    Math.max(15, settings.postGameDurationSec || 90),
+                    Math.max(15, settings.postGameDurationSec || 30),
                   ),
                 })
               }

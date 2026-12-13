@@ -219,7 +219,7 @@ export function EditRoomModal({
                 </div>
                 <div className="rounded-xl border border-white/10 bg-slate-950/60 p-3">
                   <label className="mb-1 block text-xs text-slate-400">
-                    Pha Đêm / Sói (s)
+                    Pha Chính(s)
                   </label>
                   <input
                     type="number"
@@ -273,7 +273,7 @@ export function EditRoomModal({
                 </div>
                 <div className="rounded-xl border border-white/10 bg-slate-950/60 p-3">
                   <label className="mb-1 block text-xs text-slate-400">
-                    Khán giả tối đa (0–10)
+                    Khán giả tối đa
                   </label>
                   <input
                     type="number"

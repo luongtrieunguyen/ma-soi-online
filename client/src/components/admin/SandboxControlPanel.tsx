@@ -37,7 +37,7 @@ export function SandboxControlPanel({
         <div className="flex items-center gap-2">
           <FlaskConical className={`h-4 w-4 ${isDay ? 'text-amber-700' : 'text-amber-400'}`} />
           <span className={`text-xs font-bold uppercase tracking-wider ${isDay ? 'text-amber-800' : 'text-amber-300'}`}>
-            Bảng Điều Khiển Phòng Ảo Sandbox
+            Bảng Điều Khiển Phòng Ảo
           </span>
         </div>
 
@@ -75,7 +75,7 @@ export function SandboxControlPanel({
         <div className="space-y-2">
           <div className={`flex items-center gap-1.5 text-[11px] font-semibold ${isDay ? 'text-slate-600' : 'text-slate-300'}`}>
             <Users className="h-3.5 w-3.5" />
-            <span>Chọn góc nhìn thao tác (Quản trò hoặc nhập vai từng NPC):</span>
+            <span>Chọn góc nhìn thao tác:</span>
           </div>
 
           <div className="flex flex-wrap gap-1.5">
@@ -141,7 +141,7 @@ export function SandboxControlPanel({
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className={`text-xs font-semibold ${isDay ? 'text-amber-800' : 'text-amber-200'}`}>
-              ⚡ Vote tổng Sandbox (bỏ qua hoặc treo cổ ngay không cần bấm từng NPC):
+              ⚡ Vote:
             </span>
             <button
               type="button"

@@ -99,7 +99,7 @@ export function ProfileTab({ user, onUserUpdated }: ProfileTabProps) {
               <div>
                 <h2 className="text-lg font-bold text-white">{stats.displayName}</h2>
                 <div className="mt-0.5 text-xs text-slate-400">
-                  Khóa tài khoản duy nhất: <span className="font-mono text-indigo-300">@{stats.id}</span>
+                  Khóa tài khoản: <span className="font-mono text-indigo-300">@{stats.id}</span>
                 </div>
               </div>
             </div>

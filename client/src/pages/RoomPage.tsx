@@ -290,7 +290,7 @@ export function RoomPage({
 
         {reconnecting && (
           <div className="rounded-xl border border-amber-400/40 bg-amber-500/15 px-4 py-2.5 text-xs font-medium text-amber-300">
-            🔄 Mạng đang chập chờn — hệ thống đang giữ chỗ và tự động kết nối lại phòng cho bạn...
+            🔄 Mạng đang chập chờn - hệ thống đang giữ chỗ và tự động kết nối lại phòng cho bạn...
           </div>
         )}
 

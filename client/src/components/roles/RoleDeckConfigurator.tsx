@@ -102,7 +102,7 @@ export function RoleDeckConfigurator({
           <input
             type="number"
             min={minPlayersAllowed}
-            max={24}
+            max={99}
             value={settings.maxPlayers}
             onChange={(e) =>
               onChange((s) => ({

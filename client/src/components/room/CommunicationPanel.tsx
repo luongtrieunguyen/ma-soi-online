@@ -323,8 +323,8 @@ export function CommunicationPanel({
             !canSendInActiveChannel
               ? activeChannel === 'public' && !roomState.myIsAlive && !roomState.myIsModerator
                 ? roomState.myIsSpectator
-                  ? 'Bạn đang xem trận — chỉ xem Chat Chung, hãy chọn kênh Người Chết để chat.'
-                  : 'Bạn đã chết — chỉ xem Chat Chung, hãy chọn kênh Người Chết để chat.'
+                  ? 'Bạn đang xem trận - chỉ xem Chat Chung, hãy chọn kênh Người Chết để chat.'
+                  : 'Bạn đã chết - chỉ xem Chat Chung, hãy chọn kênh Người Chết để chat.'
                 : 'Hiện không thể nhắn ở kênh này...'
               : `Nhắn vào ${CHANNEL_LABELS[activeChannel]}...`
           }

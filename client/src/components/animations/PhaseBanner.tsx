@@ -34,7 +34,7 @@ export function PhaseBanner({ kind, durationSec, reduceMotion }: PhaseBannerProp
         <div>
           <p className="text-xl font-bold">{isVote ? '🗳️ Bắt đầu bỏ phiếu!' : '🗣️ Bắt đầu thảo luận!'}</p>
           <p className="text-sm opacity-80">
-            {isVote ? 'Chọn người bạn nghi ngờ nhất' : 'Bàn bạc tìm ra Ma Sói'} · {durationSec} giây
+            {isVote ? 'Chọn người bạn nghi ngờ nhất' : 'Bàn bạc tìm ra Ma Sói'}
           </p>
         </div>
       </div>

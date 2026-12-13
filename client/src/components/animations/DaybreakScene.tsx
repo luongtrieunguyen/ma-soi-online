@@ -147,7 +147,7 @@ export function DaybreakScene({ roomState, reduceMotion }: DaybreakSceneProps) {
                 animate={{ opacity: 1 }}
                 transition={{ delay: 1 }}
               >
-                Thời gian thảo luận sẽ bắt đầu sau ~{deathListSec} giây...
+                Thời gian thảo luận chuẩn bị bắt đầu...
               </motion.p>
             </div>
           </motion.div>

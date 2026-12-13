@@ -109,9 +109,7 @@ export function GameActionCenter({
           }`}
         >
           <Eye className="-mt-0.5 mr-1.5 inline h-3.5 w-3.5" />
-          <strong>Chế độ xem trận:</strong> Bạn có thể xem Chat Chung, nghe thoại ban ngày và trò chuyện ở kênh{' '}
-          <strong>👻 Người Chết</strong> (hoặc Chat Chung khi ở phòng chờ). Khi phòng chờ có chỗ trống, bạn có thể bấm{' '}
-          <strong>Xin lên ghế chơi</strong> hoặc đồng ý lời mời từ Chủ phòng.
+          <strong>Chế độ xem trận</strong>
         </div>
       )}
 
@@ -326,7 +324,7 @@ export function GameActionCenter({
             </div>
             {isLocked && (
               <span className="rounded-full bg-amber-500/20 px-3 py-1 text-[11px] font-bold text-amber-300">
-                ⏳ Đã khóa lựa chọn — đang thực hiện...
+                ⏳ Đã khóa lựa chọn - đang thực hiện...
               </span>
             )}
           </div>

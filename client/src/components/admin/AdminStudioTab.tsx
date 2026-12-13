@@ -169,9 +169,7 @@ export function AdminStudioTab({
             <FlaskConical className="h-5 w-5 text-amber-400" />
             <span>Admin Studio ({adminUsername})</span>
           </h2>
-          <p className="mt-0.5 text-xs text-slate-300">
-            Khu vực dành riêng cho Admin để test từng hiệu ứng animation/âm thanh hoặc mở Phòng Ảo điều khiển NPC.
-          </p>
+
         </div>
 
         <div className="flex gap-2">
@@ -185,7 +183,7 @@ export function AdminStudioTab({
             }`}
           >
             <Sparkles className="h-4 w-4" />
-            <span>Test Hiệu Ứng & Âm Thanh</span>
+            <span>Test Nhanh</span>
           </button>
           <button
             type="button"
@@ -197,7 +195,7 @@ export function AdminStudioTab({
             }`}
           >
             <Play className="h-4 w-4" />
-            <span>Tạo Phòng Ảo (NPC Engine)</span>
+            <span>Tạo Phòng Ảo</span>
           </button>
         </div>
       </div>
@@ -336,7 +334,7 @@ export function AdminStudioTab({
             <div className="space-y-2.5 rounded-xl border border-white/10 bg-slate-950/60 p-3.5">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-medium text-slate-300">
-                  Test Tiên Tri soi (bay quả cầu tới thẻ mẫu)
+                  Test hiệu ứng
                 </span>
                 <select
                   value={selectedSeerVerdict}
@@ -354,7 +352,7 @@ export function AdminStudioTab({
                 className="flex items-center justify-between rounded-xl border border-indigo-400/35 bg-slate-900 px-4 py-3 text-xs"
               >
                 <span className="font-bold text-white">Mục tiêu mẫu #1</span>
-                <span className="text-slate-400">Thẻ nhận hiệu ứng Tiên Tri</span>
+                <span className="text-slate-400">Thẻ nhận hiệu ứng</span>
               </div>
 
               <div className="flex flex-wrap gap-2">
@@ -480,10 +478,8 @@ export function AdminStudioTab({
         <div className="space-y-4 rounded-2xl border border-white/10 bg-slate-900/75 p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 className="text-base font-bold text-white">Cấu hình Phòng Ảo Sandbox</h3>
-              <p className="text-xs text-slate-400">
-                Admin làm Quản trò đứng ngoài, hệ thống tự tạo đủ {sandboxSettings.maxPlayers} NPC chia bài theo bộ vai trò bên dưới. Không lưu lịch sử vào Supabase thật.
-              </p>
+              <h3 className="text-base font-bold text-white">Cấu hình Phòng Ảo</h3>
+
             </div>
             <button
               type="button"

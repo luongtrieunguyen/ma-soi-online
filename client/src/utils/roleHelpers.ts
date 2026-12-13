@@ -70,7 +70,7 @@ export function getFactionWinLabel(faction: string): string {
     case 'LOVERS':
       return 'Phe Cặp Đôi';
     case 'SOLO':
-      return 'Phe Solo / Độc Lập';
+      return 'Phe Độc Lập';
     default:
       return 'Hòa';
   }
