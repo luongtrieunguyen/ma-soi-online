@@ -224,7 +224,7 @@ export function resolveNightMainEffects(room: InternalRoomState): NightMainEffec
       extraAnnouncements.push(`✨ Thầy Đồng đã hồi sinh ${target.displayName} trở lại bàn chơi!`);
     } else if (p.roleId === 'little_girl' && p.nightActionMode === 'peek' && room.settings.roleRules.little_girl_peek_risk) {
       if (Math.random() < 0.25) {
-        p.privateNotices.push('👀 Bạn lỡ tạo tiếng động khi hé mắt nhìn Sói!');
+        p.privateNotices.push('⚠️ Bạn lỡ tạo tiếng động khi hé mắt nhìn Sói!');
         extraAnnouncements.push('⚠️ Có tiếng bước chân lộ ra gần hang Sói đêm qua...');
       }
     }

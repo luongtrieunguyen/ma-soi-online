@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BookOpen, Check, Clock, Copy, LogOut, Mic, Moon, Play, Sliders, Sun } from 'lucide-react';
+import { BookOpen, Check, Clock, Copy, Eye, LogOut, Mic, Moon, Play, Sliders, Sun } from 'lucide-react';
 import type { SanitizedRoomState } from '@shared/index';
 import { getPhaseLabel, isDayPhaseClient, isNightPhaseClient } from '../../utils/roleHelpers';
 
@@ -124,7 +124,8 @@ export function RoomHeader({
                   isDay ? 'bg-purple-100 text-purple-800' : 'bg-purple-500/20 text-purple-300'
                 }`}
               >
-                👀 Đang xem trận
+                <Eye className="h-3 w-3" />
+                <span>Đang xem trận</span>
               </span>
             )}
             {roomState.isWaitingManualAdvance && (

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   BookOpen,
   Crown,
+  Eye,
   FlaskConical,
   LogOut,
   Moon,
@@ -239,8 +240,9 @@ export function LobbyPage({
                             </span>
                           </div>
                           {(room.maxSpectators ?? 5) > 0 && (
-                            <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-medium text-slate-300">
-                              👀 {room.spectatorCount ?? 0}/{room.maxSpectators ?? 5}
+                            <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-medium text-slate-300">
+                              <Eye className="h-3 w-3" />
+                              <span>{room.spectatorCount ?? 0}/{room.maxSpectators ?? 5}</span>
                             </span>
                           )}
                         </div>

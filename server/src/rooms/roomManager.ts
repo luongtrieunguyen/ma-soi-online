@@ -340,7 +340,7 @@ export class RoomManager {
       });
 
       room.players.set(user.id, spectator);
-      room.systemAnnouncements.push(`👀 ${user.displayName} đã vào xem trận.`);
+      room.systemAnnouncements.push(`${user.displayName} đã vào xem trận.`);
       this.userToRoom.set(user.id, roomId);
 
       this.broadcastRoomState(room);
@@ -395,8 +395,17 @@ export class RoomManager {
       this.userToRoom.delete(userId);
     }
 
-    if (room.players.size === 0) {
-      this.destroyRoom(room);
+    const remainingNonSpectators = Array.from(room.players.values()).filter(
+      (p) => !p.isSpectator && !p.isBot,
+    );
+
+    if (room.players.size === 0 || remainingNonSpectators.length === 0) {
+      this.dissolveRoomAndNotify(
+        room,
+        player.isHost
+          ? 'Chủ phòng đã thoát, phòng đã được giải tán.'
+          : 'Không còn người chơi trong phòng, phòng đã được giải tán.',
+      );
       return;
     }
 
@@ -520,7 +529,7 @@ export class RoomManager {
     target.seatNumber = 0;
     room.pendingSeatInviteUserIds.delete(targetUserId);
     room.pendingSeatRequestUserIds.delete(targetUserId);
-    room.systemAnnouncements.push(`👀 ${target.displayName} đã được chuyển thành khán giả.`);
+    room.systemAnnouncements.push(`${target.displayName} đã được chuyển thành khán giả.`);
 
     this.broadcastRoomState(room);
     this.broadcastLobbyUpdate();
@@ -584,7 +593,7 @@ export class RoomManager {
     if (!accept) {
       if (host?.socketId && this.io) {
         this.io.to(host.socketId).emit('room:seat_notice', {
-          message: `👀 ${player.displayName} đã từ chối lời mời lên ghế chơi.`,
+          message: `${player.displayName} đã từ chối lời mời lên ghế chơi.`,
         });
       }
       this.broadcastRoomState(room);
@@ -1021,30 +1030,46 @@ export class RoomManager {
   }
 
   private promoteNextHost(room: InternalRoomState): void {
-    const rank = (p: InternalPlayerState) =>
-      p.isSpectator ? 2 : p.isSpectatorModerator ? 1 : 0;
-    const remaining = Array.from(room.players.values()).sort((a, b) => {
-      if (rank(a) !== rank(b)) return rank(a) - rank(b);
-      return a.seatNumber - b.seatNumber;
-    });
+    const rank = (p: InternalPlayerState) => (p.isSpectatorModerator ? 1 : 0);
+    const remaining = Array.from(room.players.values())
+      .filter((p) => !p.isSpectator && !p.isBot)
+      .sort((a, b) => {
+        if (rank(a) !== rank(b)) return rank(a) - rank(b);
+        return a.seatNumber - b.seatNumber;
+      });
     const nextHost = remaining[0];
     if (!nextHost) return;
     nextHost.isHost = true;
-    if (room.phase === 'LOBBY') {
-      if (room.settings.hostMode === 'MANUAL_MODERATOR') {
-        nextHost.isSpectator = false;
-        nextHost.isSpectatorModerator = true;
-        nextHost.isAlive = false;
-        nextHost.seatNumber = 0;
-      } else if (nextHost.isSpectator) {
-        nextHost.isSpectator = false;
-        nextHost.isAlive = true;
-        nextHost.seatNumber = findNextAvailableSeat(room, nextHost.userId);
-      }
+    if (room.phase === 'LOBBY' && room.settings.hostMode === 'MANUAL_MODERATOR') {
+      nextHost.isSpectator = false;
+      nextHost.isSpectatorModerator = true;
+      nextHost.isAlive = false;
+      nextHost.seatNumber = 0;
     }
     room.pendingSeatInviteUserIds.delete(nextHost.userId);
     room.pendingSeatRequestUserIds.delete(nextHost.userId);
     room.systemAnnouncements.push(`${nextHost.displayName} đã trở thành Chủ phòng mới.`);
+  }
+
+  private dissolveRoomAndNotify(room: InternalRoomState, reason: string): void {
+    for (const p of room.players.values()) {
+      if (p.disconnectTimer) clearTimeout(p.disconnectTimer);
+      if (p.micTimer) clearTimeout(p.micTimer);
+      if (this.userToRoom.get(p.userId) === room.roomId) {
+        this.userToRoom.delete(p.userId);
+      }
+      if (p.socketId && this.io) {
+        this.io.to(p.socketId).emit('room:kicked_to_lobby', { reason });
+        const sock = this.io.sockets?.sockets?.get(p.socketId);
+        if (sock) {
+          void sock.leave(`room:${room.roomId}`);
+          void sock.join('lobby');
+          delete sock.data.roomId;
+        }
+      }
+    }
+    room.players.clear();
+    this.destroyRoom(room);
   }
 
   private destroyRoom(room: InternalRoomState): void {

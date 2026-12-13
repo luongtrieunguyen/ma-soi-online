@@ -108,8 +108,10 @@ export function GameActionCenter({
               : 'border-purple-400/35 bg-purple-950/35 text-purple-200'
           }`}
         >
-          👀 <strong>Chế độ xem trận:</strong> Bạn có thể xem Chat Chung, nghe thoại ban ngày và trò chuyện ở kênh{' '}
-          <strong>👻 Người Chết</strong>. Nếu phòng còn thiếu chỗ sau khi kết thúc ván, bạn sẽ tự động được đẩy lên ghế người chơi!
+          <Eye className="-mt-0.5 mr-1.5 inline h-3.5 w-3.5" />
+          <strong>Chế độ xem trận:</strong> Bạn có thể xem Chat Chung, nghe thoại ban ngày và trò chuyện ở kênh{' '}
+          <strong>👻 Người Chết</strong> (hoặc Chat Chung khi ở phòng chờ). Khi phòng chờ có chỗ trống, bạn có thể bấm{' '}
+          <strong>Xin lên ghế chơi</strong> hoặc đồng ý lời mời từ Chủ phòng.
         </div>
       )}
 

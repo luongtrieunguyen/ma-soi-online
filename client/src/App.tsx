@@ -70,10 +70,14 @@ export function App() {
   const socket = getAppSocket();
   const activeRoomIdRef = useRef<string | null>(getSavedActiveRoomId());
   const pathnameRef = useRef(location.pathname);
+  const suppressAutoJoinRoomIdRef = useRef<string | null>(null);
   const seatNoticeTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     pathnameRef.current = location.pathname;
+    if (!location.pathname.startsWith('/room/')) {
+      suppressAutoJoinRoomIdRef.current = null;
+    }
   }, [location.pathname]);
 
   useEffect(() => {
@@ -180,13 +184,16 @@ export function App() {
     };
 
     const onKicked = (payload: { reason: string }) => {
+      const roomMatch = pathnameRef.current.match(/^\/room\/([^/]+)$/);
+      const currentUrlRoom = roomMatch ? decodeURIComponent(roomMatch[1]).trim().toUpperCase() : null;
+      suppressAutoJoinRoomIdRef.current = activeRoomIdRef.current ?? currentUrlRoom;
       activeRoomIdRef.current = null;
       setSavedActiveRoomId(null);
+      navigate('/', { replace: true });
       setRoomState(null);
       setChatMessages([]);
       setSeatNotice(null);
       setLobbyError(payload.reason);
-      navigate('/', { replace: true });
       subscribeLobby();
     };
 
@@ -223,6 +230,7 @@ export function App() {
     (roomId: string, asSpectator?: boolean) => {
       if (!user) return;
       const normalizedId = roomId.trim().toUpperCase();
+      suppressAutoJoinRoomIdRef.current = null;
       setLobbyError(null);
       setRoomError(null);
       socket.emit('room:join', { userId: user.id, roomId: normalizedId, asSpectator }, (res) => {
@@ -272,14 +280,16 @@ export function App() {
       navigate('/', { replace: true });
       return;
     }
+    const leavingRoomId = roomState.roomId;
+    suppressAutoJoinRoomIdRef.current = leavingRoomId;
     activeRoomIdRef.current = null;
     setSavedActiveRoomId(null);
-    socket.emit('room:leave', { userId: user.id, roomId: roomState.roomId }, () => {
-      setRoomState(null);
-      setChatMessages([]);
-      setRoomError(null);
-      setSeatNotice(null);
-      navigate('/', { replace: true });
+    navigate('/', { replace: true });
+    setRoomState(null);
+    setChatMessages([]);
+    setRoomError(null);
+    setSeatNotice(null);
+    socket.emit('room:leave', { userId: user.id, roomId: leavingRoomId }, () => {
       socket.emit('lobby:subscribe', (res) => {
         if (res?.ok && res.data) setRooms(res.data);
       });
@@ -388,6 +398,7 @@ export function App() {
           <RoomRouteView
             roomState={roomState}
             socketConnected={socketConnected}
+            suppressAutoJoinRoomIdRef={suppressAutoJoinRoomIdRef}
             onJoinRoom={handleJoinRoom}
             renderRoom={(activeRoomState) => (
               <RoomPage
@@ -595,6 +606,7 @@ export function App() {
 interface RoomRouteViewProps {
   roomState: SanitizedRoomState | null;
   socketConnected: boolean;
+  suppressAutoJoinRoomIdRef: { current: string | null };
   onJoinRoom: (roomId: string) => void;
   renderRoom: (activeRoomState: SanitizedRoomState) => React.ReactNode;
 }
@@ -602,6 +614,7 @@ interface RoomRouteViewProps {
 function RoomRouteView({
   roomState,
   socketConnected,
+  suppressAutoJoinRoomIdRef,
   onJoinRoom,
   renderRoom,
 }: RoomRouteViewProps) {
@@ -611,6 +624,7 @@ function RoomRouteView({
 
   useEffect(() => {
     if (!socketConnected || !normalizedId) return;
+    if (suppressAutoJoinRoomIdRef.current === normalizedId) return;
     if (roomState?.roomId === normalizedId) {
       requestedRoomRef.current = null;
       return;
@@ -618,7 +632,7 @@ function RoomRouteView({
     if (requestedRoomRef.current === normalizedId) return;
     requestedRoomRef.current = normalizedId;
     onJoinRoom(normalizedId);
-  }, [normalizedId, onJoinRoom, roomState?.roomId, socketConnected]);
+  }, [normalizedId, onJoinRoom, roomState?.roomId, socketConnected, suppressAutoJoinRoomIdRef]);
 
   if (!roomState || roomState.roomId !== normalizedId) {
     return (
